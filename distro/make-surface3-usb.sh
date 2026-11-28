@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-surface3-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-surface3-usb.sh.sha256 && sha256sum -c make-surface3-usb.sh.sha256 && sudo bash make-surface3-usb.sh --verify-mode
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-surface3-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-surface3-usb.sh.sha256 && sha256sum -c make-surface3-usb.sh.sha256 && sudo bash make-surface3-usb.sh --verify-mode
 # =============================================================================
 set -euo pipefail
 
@@ -136,7 +136,7 @@ if [ "${CONFIRM_FLAG}" != "1" ]; then
   fi
 fi
 
-BASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+RELEASE_BASE="${STORMRAVEN_RELEASE_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 
 echo "[STEP 1/3] Partitioning ${USB_DEV} as GPT + FAT32 (STORMRAVEN) for Surface 3 Class-3 UEFI"
 sudo umount "${USB_DEV}"* 2>/dev/null || true
@@ -161,10 +161,12 @@ else
 fi
 
 echo "[STEP 3/3] Installing dual BOOTX64.EFI + BOOTIA32.EFI bootloaders onto ${PART} (UUID=$(blkid -s UUID -o value "${PART}" 2>/dev/null || echo unknown))"
-curl -fsSL "${BASE_URL}/Surface3-EFI-BootPack.zip" -o /tmp/Surface3-EFI-BootPack.zip
-curl -fsSL "${BASE_URL}/Surface3-EFI-BootPack.zip.sha256" -o /tmp/Surface3-EFI-BootPack.zip.sha256
-(cd /tmp && sha256sum -c Surface3-EFI-BootPack.zip.sha256)
-sudo unzip -o /tmp/Surface3-EFI-BootPack.zip -d "${MNT}" >/dev/null
+# Keep the published filename: the sidecar names the file it describes, and
+# sha256sum -c reads that name, so renaming the local copy breaks the check.
+curl -fsSL "${RELEASE_BASE}/Surface3-EFI-Boot-Kit.zip" -o /tmp/Surface3-EFI-Boot-Kit.zip
+curl -fsSL "${RELEASE_BASE}/Surface3-EFI-Boot-Kit.zip.sha256" -o /tmp/Surface3-EFI-Boot-Kit.zip.sha256
+(cd /tmp && sha256sum -c Surface3-EFI-Boot-Kit.zip.sha256)
+sudo unzip -o /tmp/Surface3-EFI-Boot-Kit.zip -d "${MNT}" >/dev/null
 sync
 sudo umount "${MNT}"
 echo "================================================================"
