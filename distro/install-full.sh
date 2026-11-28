@@ -25,6 +25,8 @@
 set -euo pipefail
 
 CLOUD_URL="${STORMRAVEN_SCRIPT_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro}"
+# The .deb lives with the frozen v3.9.0 snapshot, not beside the scripts.
+PKG_URL="${STORMRAVEN_PKG_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0}"
 VERSION="3.9.0"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -40,8 +42,8 @@ export DEBIAN_FRONTEND=noninteractive
 
 # 1. Install StormRaven OS .deb package (Kernel, Pantheon, CLI, Systemd Services)
 echo "==> [1/7] Installing StormRaven OS Core Package (stormraven-os_${VERSION}_amd64.deb)..."
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb" -o /tmp/stormraven-os.deb
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb.sha256" -o /tmp/stormraven-os.deb.sha256
+curl -fsSL "${PKG_URL}/stormraven-os_${VERSION}_amd64.deb" -o /tmp/stormraven-os.deb
+curl -fsSL "${PKG_URL}/stormraven-os_${VERSION}_amd64.deb.sha256" -o /tmp/stormraven-os.deb.sha256
 (cd /tmp && sed -i "s|stormraven-os_${VERSION}_amd64.deb|stormraven-os.deb|g" stormraven-os.deb.sha256 && sha256sum -c stormraven-os.deb.sha256)
 dpkg -i /tmp/stormraven-os.deb || apt-get install -f -y -qq
 rm -f /tmp/stormraven-os.deb /tmp/stormraven-os.deb.sha256
