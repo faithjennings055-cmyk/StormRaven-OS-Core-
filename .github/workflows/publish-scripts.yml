@@ -1,31 +1,29 @@
-name: Publish install scripts to an immutable release tag
+name: Publish install scripts to the rolling tag
 
 # Why: shipped install commands download a script plus its .sha256 and then run
 # sha256sum -c. When those come from raw.githubusercontent.com/.../main/... the
-# CDN can serve the old sidecar next to the new script for an unpredictable
-# window (observed well past five minutes, and query-string cache busting does
-# not work - raw ignores the query in its cache key). The user then sees a
-# checksum failure on a perfectly good download.
+# CDN can serve an old sidecar next to a new script for an unpredictable window,
+# and the user sees a checksum failure on a perfectly good download. Release
+# assets redirect to a fresh object per upload, so there is no such window.
 #
-# Two tags are published:
+# One tag, `scripts-current`, is what every copy-paste line points at. It is
+# overwritten on each publish and always reflects the newest commit, so a
+# security fix reaches everyone under the same command. Correctness comes from
+# reading every asset back and verifying it AFTER upload, not from freezing it.
 #
-#   scripts-<shortsha>  one per commit, never overwritten. An audit trail: you
-#                       can always see exactly what shipped on a given commit.
-#   scripts-current     rolling. Every verified publish overwrites it, and this
-#                       is what shipped copy-paste lines point at.
-#
-# Copy-paste lines must use the rolling tag, not the commit tag. A commit tag
-# is permanent, so a command pinned to one keeps fetching the code from that
-# day: ship a security fix and everyone holding yesterday's line runs the buggy
-# version forever. Freshness is the property that matters for code a person
-# executes, and read-back below is what makes a rolling tag safe to point at.
-#
-# Every asset is downloaded back from the release and verified against the
-# sidecar that was just published. A job that uploads and reports success
-# without reading back is how a release silently drifts from the repo.
+# API budget: this workflow exists to be cheap. Earlier it published both a
+# per-commit tag and the rolling tag, downloading and re-uploading 36 assets
+# twice per push (~80 calls), which exhausted the installation rate limit and
+# left half-populated tags behind. It now uploads once, and the per-commit
+# snapshot is opt-in.
 
 on:
   workflow_dispatch:
+    inputs:
+      snapshot:
+        description: 'Also publish an immutable per-commit tag (costs extra API calls)'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -37,45 +35,25 @@ on:
 permissions:
   contents: write
 
-# Only one publish may run at a time. Concurrent runs race each other to move
-# the rolling tag, and a loser can promote older assets over newer ones.
+# A rolling tag only ever needs the newest publish. Queueing older ones just
+# burns rate limit and can land stale bytes last, so supersede them.
 concurrency:
   group: publish-scripts-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   publish:
-    name: Publish and read back
+    name: Publish and verify from live URLs
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Resolve tag for this commit
-        id: tag
-        run: echo "tag=scripts-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Skip if already published
-        id: exists
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "Tag $TAG already exists, nothing to do."
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Stage scripts and sidecars
-        if: steps.exists.outputs.published == 'false'
         run: |
           set -euo pipefail
           mkdir -p out
-          # Every script a shipped command or page points at. Paths are canonical;
-          # the asset name is the basename, so the URL reads naturally.
+          # Canonical paths only. The chroot mirrors are build outputs and are
+          # generated from these at build time, never hand-copied.
           SCRIPTS="
           distro/scripts/install-mobile.sh
           distro/mobile/install-ubuntu-mobile.sh
@@ -85,7 +63,6 @@ jobs:
           distro/make-win11-usb.sh
           distro/make-win10-surface-usb.sh
           distro/make-surface3-usb.sh
-          distro/make-linux-sd-surface3.ps1
           distro/install-full.sh
           distro/install-chromebook.sh
           distro/upgrade-live.sh
@@ -95,163 +72,124 @@ jobs:
           distro/windows11/Install-StormRaven-Win10.ps1
           distro/write-infinity-sd.ps1
           distro/write-micro-sd.ps1
+          distro/make-linux-sd-surface3.ps1
           "
           for p in $SCRIPTS; do
             [ -f "$p" ] || { echo "::error::missing $p"; exit 1; }
             n=$(basename "$p")
             cp "$p" "out/$n"
-            # Sidecar names the file it describes, because sha256sum -c reads the
-            # name out of the file and fails on a rename even with good bytes.
+            # The sidecar names the asset, because sha256sum -c reads the name
+            # out of the file and fails on a rename even when the bytes are good.
             printf '%s  %s\n' "$(sha256sum "$p" | cut -d' ' -f1)" "$n" > "out/$n.sha256"
           done
-          ls -l out | head -n 40
+          echo "staged $(ls out | wc -l) files"
 
-      - name: Create release and upload
-        if: steps.exists.outputs.published == 'false'
+      - name: Upload to the rolling tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          ROLLING: scripts-current
         run: |
           set -euo pipefail
-          gh release create "$TAG" \
-            --repo "${{ github.repository }}" \
-            --title "Install scripts ${TAG#scripts-}" \
-            --notes "Install scripts and verified sidecars pinned to commit ${TAG#scripts-}. This tag is immutable: it is created once and never overwritten, so a copy-paste command that points here cannot be served stale bytes." \
-            --latest=false
-
-          # Upload with backoff. A 403 here is the installation rate limit, not a
-          # permanent error, and a 422 is the intermittent clobber failure; both
-          # clear on retry. Without this the run leaves a HALF-populated tag
-          # behind, which is worse than no tag at all: it looks published.
-          ok=0
-          for attempt in 1 2 3 4 5; do
-            if gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber; then
-              ok=1; break
-            fi
-            echo "upload attempt $attempt failed, backing off $((attempt*30))s"
-            sleep $((attempt*30))
-          done
-
-          if [ "$ok" -ne 1 ]; then
-            # Never leave a partial tag: an audit-trail tag that silently holds
-            # only half the scripts is a lie about what shipped on that commit.
-            echo "::error::upload failed after retries; deleting the partial release $TAG"
-            gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag || true
-            exit 1
-          fi
-
-          # Prove the tag is complete before anything promotes it.
-          want=$(ls out | wc -l)
-          have=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets|length')
-          echo "assets: expected $want, present $have"
-          [ "$want" = "$have" ] || { echo "::error::$TAG has $have of $want assets"; exit 1; }
-
-      - name: Read every asset back and verify
-        if: steps.exists.outputs.published == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          set -euo pipefail
-          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
-          mkdir -p verify && cd verify
-          fail=0
-          for sc in ../out/*.sha256; do
-            name=$(basename "$sc" .sha256)
-            curl -fSL --retry 3 -o "$name" "$BASE/$name" || { echo "::error::download failed $name"; fail=1; continue; }
-            curl -fSL --retry 3 -o "$name.sha256" "$BASE/$name.sha256" || { echo "::error::download failed $name.sha256"; fail=1; continue; }
-            # The sidecar names the asset; keep the local copy matching it.
-            if sha256sum -c "$name.sha256"; then
-              echo "verified $name"
-            else
-              echo "::error::$name does not match its published sidecar"
-              fail=1
-            fi
-          done
-          echo "### Verified against read-back bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Tag: \`$TAG\` (immutable)" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          for sc in *.sha256; do cut -d' ' -f1-2 "$sc"; done | sort >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          [ "$fail" -eq 0 ] || { echo "::error::one or more assets failed read-back verification"; exit 1; }
-          echo "All assets verified from the published URLs."
-
-  promote:
-    name: Promote to the rolling tag
-    needs: publish
-    runs-on: ubuntu-latest
-    steps:
-      - name: Move scripts-current onto the verified commit
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_TAG: scripts-$(git rev-parse --short=7 "${GITHUB_SHA}")
-        run: |
-          set -euo pipefail
-          SHA_TAG="scripts-${GITHUB_SHA:0:7}"
-          ROLLING="scripts-current"
-
-          # The rolling tag only ever moves onto a release whose assets were
-          # already downloaded back and checksum-verified by the publish job.
-          if ! gh release view "$SHA_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Nothing verified to promote for $SHA_TAG"
-            exit 0
-          fi
-
-          echo "Promoting $SHA_TAG -> $ROLLING"
-          gh release view "$SHA_TAG" --repo "${{ github.repository }}" --json body --jq .body > /tmp/body.txt || true
-          if gh release view "$ROLLING" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release edit "$ROLLING" --repo "${{ github.repository }}" \
-              --title "Install scripts (rolling, currently ${SHA_TAG#scripts-})" \
-              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}. Every asset here was downloaded back and checksum-verified before this tag moved."
-          else
+          if ! gh release view "$ROLLING" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release create "$ROLLING" --repo "${{ github.repository }}" \
-              --title "Install scripts (rolling, currently ${SHA_TAG#scripts-})" \
-              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}." \
+              --title "Install scripts (rolling)" \
+              --notes "Rolling tag for shipped install commands. Every asset here was downloaded back and checksum-verified after upload." \
               --latest=false
           fi
 
-          # --clobber gives each asset a fresh object id, so a reader can never
-          # get a half-updated file, only an older complete one.
-          mkdir -p stage
-          # The scratch list lives OUTSIDE the staging directory. Writing it
-          # inside and uploading ./* published names.txt as a release asset,
-          # which is junk in every download folder and has no sidecar to verify.
-          gh release view "$SHA_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > names.txt
-          cd stage
-          while read -r n; do
-            gh release download "$SHA_TAG" --repo "${{ github.repository }}" --pattern "$n" --dir . --clobber
-          done < ../names.txt
-          # Delete then upload. `--clobber` intermittently returns
-          # 422 Validation Failed (label=&name=...) on a release with many
-          # assets, and when it fails the tag silently does not move, which is
-          # worse than a visible error: the rolling tag keeps serving old bytes.
-          # Deleting first is deterministic. The window where an asset is absent
-          # is sub-second per file, and a reader gets either the old complete
-          # file or the new one, never a partial write.
+          # Delete first, then upload. `--clobber` intermittently returns 422
+          # Validation Failed on a release with many assets, and a failure there
+          # is silent: the tag keeps serving old bytes while looking healthy.
+          # Deleting makes the tag an exact mirror of this commit, so a script
+          # that was removed upstream cannot linger.
           existing=$(gh release view "$ROLLING" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' || true)
           for a in $existing; do
             gh release delete-asset "$ROLLING" "$a" --repo "${{ github.repository }}" --yes >/dev/null 2>&1 || true
           done
-          gh release upload "$ROLLING" ./* --repo "${{ github.repository }}"
 
-      - name: Verify the rolling tag serves what it claims
+          # Retry: a 403 here is the installation rate limit, not a permanent
+          # error. A run that gives up mid-upload leaves a partial tag, which is
+          # worse than no tag because it looks published.
+          ok=0
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$ROLLING" out/* --repo "${{ github.repository }}" --clobber; then
+              ok=1; break
+            fi
+            echo "upload attempt $attempt failed, backing off $((attempt*45))s"
+            sleep $((attempt*45))
+          done
+          [ "$ok" -eq 1 ] || { echo "::error::upload failed after retries"; exit 1; }
+
+          want=$(ls out | wc -l)
+          have=$(gh release view "$ROLLING" --repo "${{ github.repository }}" --json assets --jq '.assets|length')
+          echo "assets: expected $want, present $have"
+          [ "$want" = "$have" ] || { echo "::error::$ROLLING has $have of $want assets"; exit 1; }
+
+      - name: Read every asset back and verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROLLING: scripts-current
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/${{ github.repository }}/releases/download/$ROLLING"
+          mkdir -p verify && cd verify
+          fail=0
+          for sc in ../out/*.sha256; do
+            n=$(basename "$sc" .sha256)
+            curl -fSL --retry 3 -o "$n" "$BASE/$n" || { echo "::error::download failed $n"; fail=1; continue; }
+            curl -fSL --retry 3 -o "$n.sha256" "$BASE/$n.sha256" || { echo "::error::download failed $n.sha256"; fail=1; continue; }
+            if sha256sum -c "$n.sha256" >/dev/null 2>&1; then
+              echo "verified $n"
+            else
+              echo "::error::$n does not match its published sidecar"
+              fail=1
+            fi
+          done
+          {
+            echo "### Verified from live URLs"
+            echo ""
+            echo "Commit: \`${{ github.sha }}\`"
+            echo ""
+            echo "Every asset above was downloaded from the release and checked against"
+            echo "the sidecar published beside it in the same run."
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$fail" -eq 0 ] || { echo "::error::one or more assets failed read-back"; exit 1; }
+
+      - name: Tag the title with the commit that is actually being served
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROLLING: scripts-current
+        run: |
+          set -euo pipefail
+          # Only after verification passed, so the title cannot claim a commit
+          # whose bytes are not live. This was a real defect: the title updated
+          # even when the upload failed.
+          gh release edit "$ROLLING" --repo "${{ github.repository }}" \
+            --title "Install scripts (rolling, currently ${{ github.sha }})"
+
+  # Optional immutable snapshot. Off by default because it doubles API usage,
+  # and the audit trail is already recoverable from git history plus the title.
+  snapshot:
+    name: Optional per-commit snapshot
+    needs: publish
+    if: github.event_name == 'workflow_dispatch' && inputs.snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish an immutable tag for this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          BASE="https://github.com/${{ github.repository }}/releases/download/scripts-current"
-          mkdir -p v && cd v
-          fail=0
-          for sc in ../stage/*.sha256; do
-            n=$(basename "$sc" .sha256)
-            curl -fSL --retry 3 -o "$n" "$BASE/$n" || { echo "::error::$n missing from rolling tag"; fail=1; continue; }
-            curl -fSL --retry 3 -o "$n.sha256" "$BASE/$n.sha256" || { echo "::error::$n.sha256 missing"; fail=1; continue; }
-            sha256sum -c "$n.sha256" >/dev/null 2>&1 || { echo "::error::$n does not match on the rolling tag"; fail=1; }
+          TAG="scripts-${GITHUB_SHA:0:7}"
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 && { echo "$TAG exists"; exit 0; }
+          mkdir -p out
+          for p in $(git ls-files 'distro/*.sh' 'distro/*.ps1' 'distro/scripts/*.sh' 'distro/windows11/*.ps1' 'distro/mobile/*.sh'); do
+            n=$(basename "$p"); cp "$p" "out/$n"
+            printf '%s  %s\n' "$(sha256sum "$p" | cut -d' ' -f1)" "$n" > "out/$n.sha256"
           done
-          echo "### Rolling tag verified from live URLs" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "\`scripts-current\` -> commit ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
-          [ "$fail" -eq 0 ] || exit 1
-          echo "scripts-current verified."
+          gh release create "$TAG" --repo "${{ github.repository }}" \
+            --title "Install scripts ${GITHUB_SHA:0:7}" \
+            --notes "Immutable snapshot of the install scripts on commit ${GITHUB_SHA:0:7}." \
+            --latest=false
+          gh release upload "$TAG" out/* --repo "${{ github.repository }}"
