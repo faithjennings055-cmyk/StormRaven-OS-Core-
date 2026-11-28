@@ -12,9 +12,8 @@ on:
   workflow_dispatch:
     inputs:
       source_url:
-        description: 'URL to fetch the ISO from'
-        required: false
-        default: 'https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu'
+        description: 'URL to fetch the ISO from (required, no default: this repo hosts its own builds)'
+        required: true
       tag:
         description: 'Release tag to attach to'
         required: false
