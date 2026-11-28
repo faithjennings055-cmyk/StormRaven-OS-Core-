@@ -1,0 +1,134 @@
+name: Mirror large file to release as parts
+
+# GitHub caps a single release asset at 2 GiB. This ingests a file from a source
+# URL once, streams it into sub-2 GiB chunks in the same pass (so peak disk stays
+# one copy, not two), verifies the reassembled bytes against the streamed hash,
+# then publishes the parts plus a join script. The result is a download that
+# lives entirely on GitHub.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: 'URL to ingest'
+        required: true
+        default: 'https://echo-at-faith-s-workspace-2.skydive.app/file/win11'
+      tag:
+        description: 'Release tag to publish into'
+        required: true
+        default: 'v3.9.0-artifacts'
+      name:
+        description: 'Base filename for the parts and the joined file'
+        required: true
+        default: 'StormRavenOS-Win11-Ymir-Edition.iso'
+      chunk_mb:
+        description: 'Chunk size in MB (must stay under 2048)'
+        required: false
+        default: '1900'
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    name: Ingest, chunk, verify, publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stream source into chunks
+        env:
+          SRC: ${{ github.event.inputs.source_url }}
+          NAME: ${{ github.event.inputs.name }}
+          CHUNK_MB: ${{ github.event.inputs.chunk_mb }}
+        run: |
+          set -euo pipefail
+          if [ "$CHUNK_MB" -ge 2048 ]; then
+            echo "::error::chunk_mb must stay under 2048 (GitHub's per-asset cap)"; exit 1
+          fi
+          mkdir -p out
+          # One pass: hash the bytes as they stream through, and split in flight.
+          curl -fSL --retry 3 --retry-delay 5 "$SRC" \
+            | tee >(sha256sum | cut -d' ' -f1 > out/hash.txt) \
+            | split -b "${CHUNK_MB}M" -d -a 2 - "out/${NAME}.part"
+          # tee writes the hash in a subshell; give it a moment to flush.
+          for _ in $(seq 1 30); do [ -s out/hash.txt ] && break; sleep 1; done
+          [ -s out/hash.txt ] || { echo "::error::Hash of the stream was never written"; exit 1; }
+          echo "stream sha256: $(cat out/hash.txt)"
+          ls -l out/ | head -n 15
+
+      - name: Verify reassembly byte for byte
+        env:
+          NAME: ${{ github.event.inputs.name }}
+        run: |
+          set -euo pipefail
+          cd out
+          PARTS=$(ls "${NAME}".part* | sort)
+          COUNT=$(echo "$PARTS" | wc -l)
+          echo "parts: $COUNT"
+          # Contiguity check so a missing chunk can never slip through.
+          EXPECTED=$(seq -f "${NAME}.part%02g" 0 $((COUNT-1)))
+          [ "$(echo "$PARTS")" = "$EXPECTED" ] || { echo "::error::Part numbering has a gap"; exit 1; }
+          TOTAL=$(cat $PARTS | wc -c)
+          echo "reassembled size: $TOTAL bytes"
+          if [ "$TOTAL" -lt 100000000 ]; then
+            echo "::error::Only $TOTAL bytes, that is not a usable image"; exit 1
+          fi
+          ACTUAL=$(cat $PARTS | sha256sum | cut -d' ' -f1)
+          STREAMED=$(cat hash.txt)
+          if [ "$ACTUAL" != "$STREAMED" ]; then
+            echo "::error::Reassembly hash mismatch. Streamed $STREAMED, reassembled $ACTUAL"; exit 1
+          fi
+          echo "$ACTUAL  ${NAME}" > "${NAME}.sha256"
+          echo "SHA=$ACTUAL" >> "$GITHUB_ENV"
+          echo "COUNT=$COUNT" >> "$GITHUB_ENV"
+          echo "TOTAL=$TOTAL" >> "$GITHUB_ENV"
+          rm -f hash.txt
+
+      - name: Write join script
+        env:
+          NAME: ${{ github.event.inputs.name }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          cat > "out/join-${NAME}.sh" <<EOF
+          #!/usr/bin/env bash
+          # Rejoins ${NAME} from its parts, then verifies it.
+          # Why parts: GitHub caps one release file at 2 GiB, so the image ships
+          # split and gets stitched back together here.
+          set -euo pipefail
+          cd "\$(dirname "\$0")"
+          echo "Checking for all ${COUNT} parts..."
+          for i in \$(seq -f "%02g" 0 \$(( ${COUNT} - 1 ))); do
+            [ -f "${NAME}.part\$i" ] || { echo "missing ${NAME}.part\$i" >&2; exit 1; }
+          done
+          echo "Joining..."
+          cat ${NAME}.part* > ${NAME}
+          echo "Verifying..."
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum -c ${NAME}.sha256
+          elif command -v shasum >/dev/null 2>&1; then
+            shasum -a 256 -c ${NAME}.sha256
+          else
+            echo "no sha256 tool found, compare manually against ${NAME}.sha256"
+          fi
+          echo "Done. ${NAME} is ready to flash."
+          EOF
+          chmod +x "out/join-${NAME}.sh"
+
+      - name: Publish parts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          NAME: ${{ github.event.inputs.name }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" out/"${NAME}".part* out/"${NAME}.sha256" out/join-*.sh \
+            --repo "${{ github.repository }}" --clobber
+          {
+            echo "### Published ${NAME} in ${COUNT} parts"
+            echo ""
+            echo "Total \`${TOTAL}\` bytes, sha256 \`${SHA}\`"
+            echo ""
+            echo "Download every part plus \`join-${NAME}.sh\`, then run it. It joins and verifies."
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets[] | select(.name | startswith("'"${NAME}"'")) | "\(.name)  \(.size)"'
