@@ -33,7 +33,7 @@ GATEWAY_PORT="${STORMRAVEN_GATEWAY_PORT:-8787}"
 # Two different addresses, deliberately kept apart:
 #   SCRIPT_BASE  - where this script downloads itself from (this repo)
 #   CLOUD_GATEWAY - the user's own StormRaven machine (never a shared host)
-SCRIPT_BASE="${STORMRAVEN_SCRIPT_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts}"
+SCRIPT_BASE="${STORMRAVEN_SCRIPT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current}"
 CLOUD_GATEWAY="${STORMRAVEN_CLOUD_GATEWAY:-http://127.0.0.1:8787}"
 
 # ------------------------------------------------------------------------------
