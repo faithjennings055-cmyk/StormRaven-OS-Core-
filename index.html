@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download StormRaven OS</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:40px 20px 80px; background:#05070d; color:#e6edf7;
+         font:16px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; }
+  h1 { font-size:2.1rem; margin:0 0 6px; letter-spacing:-.5px; }
+  .tag { color:#7dd3fc; margin:0 0 34px; }
+  .card { background:#0b1220; border:1px solid #1b2740; border-radius:14px;
+          padding:22px 24px; margin-bottom:18px; }
+  .card h2 { margin:0 0 4px; font-size:1.25rem; }
+  .sub { margin:0 0 10px; color:#7dd3fc; font-size:.9rem; }
+  .blurb { margin:0 0 8px; }
+  .best { margin:0 0 12px; color:#93a3bb; font-size:.88rem; }
+  .warn { margin:0 0 16px; color:#fbbf24; font-size:.85rem; }
+  .btn { display:inline-block; background:#22d3ee; color:#04222b; font-weight:700;
+         font-size:1.05rem; padding:13px 26px; border-radius:10px; text-decoration:none; }
+  .btn:hover { background:#67e8f9; }
+  .btn.alt { background:#1b2740; color:#e6edf7; }
+  details { margin-top:16px; }
+  summary { cursor:pointer; color:#93a3bb; font-size:.9rem; }
+  .label { color:#93a3bb; font-size:.8rem; text-transform:uppercase;
+           margin:14px 0 4px; letter-spacing:.5px; }
+  code.sha { display:block; word-break:break-all; font-size:.82rem; color:#a7f3d0; }
+  pre { background:#060b14; border:1px solid #1b2740; border-radius:8px;
+        padding:10px 12px; overflow-x:auto; font-size:.85rem; }
+  .hint { color:#93a3bb; font-size:.84rem; margin:6px 0 0; }
+  ol { padding-left:22px; } ol li { margin-bottom:10px; }
+  h2.section { margin:42px 0 14px; font-size:1.35rem; }
+  .note { background:#0b1220; border-left:3px solid #fbbf24; padding:12px 16px;
+          border-radius:0 8px 8px 0; color:#cbd5e1; font-size:.92rem; }
+  a { color:#7dd3fc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Download StormRaven OS</h1>
+  <p class="tag">Pick the one that matches your computer. That's the only decision.</p>
+
+  <section class="card">
+    <h2>StormRaven OS — Ubuntu Edition</h2>
+    <p class="sub">Ubuntu 26.04 LTS · GNOME · amd64</p>
+    <p class="blurb">The full desktop OS. Boots live from USB. Ubuntu GNOME with the
+      StormRaven theme, plus VPN, virtual machines, forensic tools and terminal.</p>
+    <p class="best">Best for: laptops and desktops with 4GB+ RAM</p>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.part00">Download (5 parts)</a>
+    <details>
+      <summary>This build is split into parts — how to rejoin</summary>
+      <p class="hint">Download all five parts into one folder, then:</p>
+      <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part* &gt; StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
+      <p class="label">Then check it</p>
+      <pre>sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>StormRaven OS — Windows 11 Edition</h2>
+    <p class="sub">Windows 11 25H2 · x64</p>
+    <p class="blurb">A custom Windows 11 installer with the StormRaven extras built in.
+      TPM and Secure Boot checks are already bypassed, so it installs on older PCs too.</p>
+    <p class="best">Best for: PCs that need Windows, or dual-boot setups</p>
+    <p class="warn">Flash this one with Rufus or balenaEtcher only. Do not use dd or copy it
+      onto the stick: this file has no partition table of its own, so a raw copy will not boot.</p>
+    <a class="btn alt" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases">See the release page</a>
+    <p class="hint">This build is 7.25 GB and is still being moved to GitHub. Until it lands,
+      the release page above is the place to look.</p>
+  </section>
+
+  <section class="card">
+    <h2>StormRaven OS — Tiny Edition</h2>
+    <p class="sub">Console only · 32-bit UEFI · 469 MB</p>
+    <p class="blurb">The small build for old low-RAM machines and 32-bit UEFI tablets.
+      Same idea, much smaller footprint. No graphical desktop, by design, to keep RAM use low.</p>
+    <p class="best">Best for: older 32-bit PCs, 2GB RAM machines</p>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso.part00">Download (5 parts)</a>
+    <details>
+      <summary>This build is split into parts — how to rejoin</summary>
+      <pre>cat StormRavenOS-Tiny-32bit-UEFI.iso.part* &gt; StormRavenOS-Tiny-32bit-UEFI.iso</pre>
+      <p class="label">Then check it</p>
+      <pre>sha256sum -c StormRavenOS-Tiny-32bit-UEFI.iso.sha256</pre>
+      <p class="hint">Expected SHA-256:
+        <code class="sha">b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
+    </details>
+  </section>
+
+  <h2 class="section">How to put it on a USB stick</h2>
+  <p class="blurb">You need one empty USB stick, 8GB or bigger. Everything on the stick is erased.</p>
+  <ol>
+    <li><strong>Windows:</strong> install <a href="https://rufus.ie">Rufus</a>, open it,
+      choose your stick, click SELECT and pick the file you downloaded, then click START.
+      If a box offers "Remove requirement for TPM / Secure Boot / 4GB RAM", tick it.</li>
+    <li><strong>Mac:</strong> install <a href="https://etcher.balena.io">balenaEtcher</a>,
+      open it, click "Flash from file", pick the downloaded file, choose your stick, click Flash.</li>
+    <li><strong>Linux:</strong> run <code>lsblk</code> to find your stick, then
+      <code>sudo dd if=THE-FILE.iso of=/dev/sdX bs=4M status=progress</code>
+      (replace <code>/dev/sdX</code> with your stick, and never with a drive that has data on it).
+      This works for the two StormRaven OS builds. If you picked the <strong>Windows 11</strong>
+      file, use balenaEtcher instead: dd does not work on Windows installer images.</li>
+    <li><strong>Then boot it:</strong> restart the computer with the stick plugged in and
+      tap the boot-menu key as it powers on: <strong>F12</strong>, <strong>F9</strong> or
+      <strong>Esc</strong> on most PCs, <strong>hold Volume-Down</strong> on a Surface.
+      Choose the USB stick by name.</li>
+  </ol>
+
+  <div class="note">
+    Nothing here touches your files until you choose to install. Booting from the USB runs
+    the live system only. To install, pick "Install" from the boot menu or from the desktop.
+  </div>
+
+  <h2 class="section">Phone apps</h2>
+  <p class="blurb">Android installs directly. iOS needs a signed build.</p>
+  <ol>
+    <li><strong>Android:</strong>
+      <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.apk">Download the APK</a>
+      and open it on your phone. You will need to allow installs from your browser once.</li>
+    <li><strong>iOS:</strong> the app builds on a macOS runner but is not signed yet, so it
+      will not install. Signing needs an Apple Developer certificate.</li>
+  </ol>
+</div>
+</body>
+</html>
