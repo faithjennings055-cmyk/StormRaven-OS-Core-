@@ -9,7 +9,7 @@
 #   explicit confirmation ("ERASE" or "UPDATE-EFI") before writing.
 #
 # Tested paste-ready one-liner (Admin PowerShell):
-#   cd $env:TEMP; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Make-Surface3-USB.ps1; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Make-Surface3-USB.ps1.sha256; if ((Get-FileHash .\Make-Surface3-USB.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\Make-Surface3-USB.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Make-Surface3-USB.ps1 -VerifyMode
+#   cd $env:TEMP; curl.exe -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/Make-Surface3-USB.ps1; curl.exe -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/Make-Surface3-USB.ps1.sha256; if ((Get-FileHash .\Make-Surface3-USB.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\Make-Surface3-USB.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Make-Surface3-USB.ps1 -VerifyMode
 param(
     [string]$TargetLabel = "STORMRAVEN",
     [string]$TargetUniqueId = "",
