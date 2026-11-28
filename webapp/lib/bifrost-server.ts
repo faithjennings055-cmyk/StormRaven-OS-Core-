@@ -34,7 +34,7 @@ export const DEFAULT_TABS = [
   {
     id: "sr-mobile",
     title: "StormRaven OS Mobile & Cloud Bifrost Gateway",
-    url: "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/",
+    url: "http://127.0.0.1:8787/",
     isCurrent: false,
     isAudible: false,
     updatedUtc: STARTED_UTC,
@@ -83,11 +83,10 @@ export function buildStatusPayload() {
     },
     links: {
       hub: "https://stormravenoddities.com",
-      mobileGateway: "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app",
-      voidMirror: "https://sugarplum-at-faith-s-workspace.skydive.app",
-      isoDownload: "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/StormRavenOS-Infinity-Protocol-v3.9.0-amd64.iso",
-      win11Installer: "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.ps1",
-      mobileInstaller: "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-mobile.sh",
+      mobileGateway: "http://127.0.0.1:8787",
+      isoDownload: "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso",
+      win11Installer: "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1",
+      mobileInstaller: "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts/install-mobile.sh",
     },
     pantheon: ["odin", "freya", "heimdall", "thor", "bifrost", "loki", "luci", "solomon", "heketa", "lynn", "yggdrasil", "mjolnir"],
     checks: [
