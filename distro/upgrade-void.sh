@@ -7,7 +7,9 @@
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+ASSET_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/opt/stormraven/webapp"
+# The bridge this talks to is the machine it runs on.
+CLOUD_URL="${STORMRAVEN_CLOUD_URL:-http://127.0.0.1:8787}"
 WEBAPP_DIR="/opt/stormraven/webapp"
 WALLPAPER="/usr/share/backgrounds/stormraven/ethereal-void-desktop.png"
 
@@ -19,10 +21,10 @@ mkdir -p "${WEBAPP_DIR}" /usr/share/backgrounds/stormraven /etc/gtk-3.0 /home/ub
 
 # 1. Fetch Ymir Edition Wallpaper & 3-Panel Glass HUD Webapp
 echo "==> [1/5] Downloading Ymir Edition Frost Giant & Raven-Skull HUD..."
-curl -fsSL "${CLOUD_URL}/ymir-bg.jpg" -o "${WALLPAPER}" || true
+curl -fsSL "${ASSET_URL}/ymir-bg.jpg" -o "${WALLPAPER}" || true
 cp -f "${WALLPAPER}" "${WEBAPP_DIR}/ymir-bg.jpg" 2>/dev/null || true
 for f in index.html style.css app.js sw.js; do
-  curl -fsSL "${CLOUD_URL}/${f}" -o "${WEBAPP_DIR}/${f}" || true
+  curl -fsSL "${ASSET_URL}/${f}" -o "${WEBAPP_DIR}/${f}" || true
 done
 
 # 2. Apply Icy Dark Glass GTK-3.0 & Openbox Window Theme (kills white GTK windows & blue titlebars)
@@ -121,7 +123,7 @@ cat > /usr/local/bin/stormraven-cloud-bridge <<'PY'
 #!/usr/bin/env python3
 import hashlib, hmac, json, os, socket, subprocess, sys, time, urllib.request
 
-CLOUD_URL = os.environ.get("STORMRAVEN_CLOUD_URL", "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app")
+CLOUD_URL = os.environ.get("STORMRAVEN_CLOUD_URL", "http://127.0.0.1:8787")
 PYTHON_DIR = "/opt/stormraven/python"
 if os.path.isdir(PYTHON_DIR) and PYTHON_DIR not in sys.path:
     sys.path.insert(0, PYTHON_DIR)
