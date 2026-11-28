@@ -37,6 +37,12 @@ on:
 permissions:
   contents: write
 
+# Only one publish may run at a time. Concurrent runs race each other to move
+# the rolling tag, and a loser can promote older assets over newer ones.
+concurrency:
+  group: publish-scripts-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish and read back
