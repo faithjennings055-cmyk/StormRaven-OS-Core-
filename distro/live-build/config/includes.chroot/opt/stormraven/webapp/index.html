@@ -213,7 +213,7 @@
             <span class="muted" style="font-size:11.5px;margin-left:6px">Run on your booted PC terminal (<code>root@stormraven:~#</code>) to transform the desktop &amp; link mobile control:</span>
           </div>
           <div class="ymir-remote-cmd-wrap">
-            <code id="ymirUpgradeCmd">curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-void.sh &amp;&amp; curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-void.sh.sha256 &amp;&amp; sha256sum -c upgrade-void.sh.sha256 &amp;&amp; sudo bash upgrade-void.sh</code>
+            <code id="ymirUpgradeCmd">curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-void.sh &amp;&amp; curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-void.sh.sha256 &amp;&amp; sha256sum -c upgrade-void.sh.sha256 &amp;&amp; sudo bash upgrade-void.sh</code>
             <button type="button" id="copyYmirUpgradeBtn" class="btn small">Copy</button>
           </div>
         </div>
@@ -653,7 +653,7 @@
         <h2>Install Ubuntu 24.04 Mobile On-Device</h2>
         <p class="muted" style="margin-bottom:8px"><strong>Android (Termux / Linux Mobile):</strong> Run this 1-liner in Termux to bootstrap Ubuntu 24.04 LTS (Noble) + Odin Pantheon + <code>stormraven</code> CLI:</p>
         <div class="copy-row">
-          <code id="installCmdText" class="install-cmd">curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-mobile.sh &amp;&amp; curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-mobile.sh.sha256 &amp;&amp; sha256sum -c install-mobile.sh.sha256 &amp;&amp; bash install-mobile.sh</code>
+          <code id="installCmdText" class="install-cmd">curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts/install-mobile.sh &amp;&amp; curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts/install-mobile.sh.sha256 &amp;&amp; sha256sum -c install-mobile.sh.sha256 &amp;&amp; bash install-mobile.sh</code>
           <button id="copyInstallBtn" class="btn small">Copy</button>
         </div>
         <p class="muted" style="margin-top:10px"><strong>iOS / iPhone:</strong> Tap Safari <strong>Share → Add to Home Screen</strong> to install StormRaven OS Mobile as a full-screen native app, or link the native SwiftUI <code>StormRavenCompanion</code> app to this HTTPS gateway.</p>
@@ -679,7 +679,7 @@
     <div class="modal-card">
       <h2>Gateway Settings</h2>
       <label class="field-label" for="serverUrl">Kernel Gateway URL</label>
-      <input id="serverUrl" type="url" inputmode="url" autocapitalize="off" placeholder="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app">
+      <input id="serverUrl" type="url" inputmode="url" autocapitalize="off" placeholder="http://127.0.0.1:8787">
       <p class="hint">Defaults to same-origin (<code>window.location.origin</code>) so mobile browsers connect automatically. Supports Bifrost v1 (<code>/health</code>, <code>/state</code>, <code>/tabs</code>, <code>/decisions</code>, <code>/commands</code>, <code>/ws</code>) and PWA endpoints (<code>/status</code>, <code>/command</code>, <code>/events</code>).</p>
       <div class="row-end">
         <button id="settingsCancel" class="btn ghost">Cancel</button>
