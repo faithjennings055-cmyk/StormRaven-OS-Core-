@@ -1,0 +1,135 @@
+name: Publish install scripts to an immutable release tag
+
+# Why: shipped install commands download a script plus its .sha256 and then run
+# sha256sum -c. When those come from raw.githubusercontent.com/.../main/... the
+# CDN can serve the old sidecar next to the new script for an unpredictable
+# window (observed well past five minutes, and query-string cache busting does
+# not work - raw ignores the query in its cache key). The user then sees a
+# checksum failure on a perfectly good download.
+#
+# So: scripts are published once per commit to a tag named for that commit,
+# `scripts-<shortsha>`. The tag is never overwritten, so the URL and the bytes
+# are both stable, and copy-paste lines pin to it.
+#
+# Every asset is downloaded back from the release and verified against the
+# sidecar that was just published. A job that uploads and reports success
+# without reading back is how a release silently drifts from the repo.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'distro/**.sh'
+      - 'distro/**.ps1'
+      - 'distro/**.bat'
+      - '.github/workflows/publish-scripts.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish and read back
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve tag for this commit
+        id: tag
+        run: echo "tag=scripts-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already published
+        id: exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG already exists, nothing to do."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stage scripts and sidecars
+        if: steps.exists.outputs.published == 'false'
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # Every script a shipped command or page points at. Paths are canonical;
+          # the asset name is the basename, so the URL reads naturally.
+          SCRIPTS="
+          distro/scripts/install-mobile.sh
+          distro/mobile/install-ubuntu-mobile.sh
+          distro/flash-usb.sh
+          distro/upgrade-void.sh
+          distro/make-ventoy-usb.sh
+          distro/make-win11-usb.sh
+          distro/make-win10-surface-usb.sh
+          distro/make-surface3-usb.sh
+          distro/install-full.sh
+          distro/install-chromebook.sh
+          distro/upgrade-live.sh
+          distro/upgrade-hp.sh
+          distro/genesis-v3.9.sh
+          distro/windows11/Install-StormRaven-Win11.ps1
+          distro/windows11/Install-StormRaven-Win10.ps1
+          "
+          for p in $SCRIPTS; do
+            [ -f "$p" ] || { echo "::error::missing $p"; exit 1; }
+            n=$(basename "$p")
+            cp "$p" "out/$n"
+            # Sidecar names the file it describes, because sha256sum -c reads the
+            # name out of the file and fails on a rename even with good bytes.
+            printf '%s  %s\n' "$(sha256sum "$p" | cut -d' ' -f1)" "$n" > "out/$n.sha256"
+          done
+          ls -l out | head -n 40
+
+      - name: Create release and upload
+        if: steps.exists.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
+            --title "Install scripts ${TAG#scripts-}" \
+            --notes "Install scripts and verified sidecars pinned to commit ${TAG#scripts-}. This tag is immutable: it is created once and never overwritten, so a copy-paste command that points here cannot be served stale bytes." \
+            --latest=false
+          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
+
+      - name: Read every asset back and verify
+        if: steps.exists.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          mkdir -p verify && cd verify
+          fail=0
+          for sc in ../out/*.sha256; do
+            name=$(basename "$sc" .sha256)
+            curl -fSL --retry 3 -o "$name" "$BASE/$name" || { echo "::error::download failed $name"; fail=1; continue; }
+            curl -fSL --retry 3 -o "$name.sha256" "$BASE/$name.sha256" || { echo "::error::download failed $name.sha256"; fail=1; continue; }
+            # The sidecar names the asset; keep the local copy matching it.
+            if sha256sum -c "$name.sha256"; then
+              echo "verified $name"
+            else
+              echo "::error::$name does not match its published sidecar"
+              fail=1
+            fi
+          done
+          echo "### Verified against read-back bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tag: \`$TAG\` (immutable)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          for sc in *.sha256; do cut -d' ' -f1-2 "$sc"; done | sort >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          [ "$fail" -eq 0 ] || { echo "::error::one or more assets failed read-back verification"; exit 1; }
+          echo "All assets verified from the published URLs."
