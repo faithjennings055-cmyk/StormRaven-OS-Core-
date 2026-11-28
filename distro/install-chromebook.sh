@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-chromebook.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-chromebook.sh.sha256 && sha256sum -c install-chromebook.sh.sha256 && bash install-chromebook.sh
+#   cd /tmp && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/install-chromebook.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/install-chromebook.sh.sha256 && sha256sum -c install-chromebook.sh.sha256 && bash install-chromebook.sh
 # =============================================================================
 set -euo pipefail
 
