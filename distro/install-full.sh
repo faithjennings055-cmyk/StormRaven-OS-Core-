@@ -24,7 +24,10 @@
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="${STORMRAVEN_SCRIPT_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro}"
+# Scripts come from the rolling release tag, which CI read-back verifies on
+# every publish. Never a moving raw branch: the CDN can serve a stale sidecar
+# next to a fresh script and the checksum check then fails on a good download.
+CLOUD_URL="${STORMRAVEN_SCRIPT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current}"
 # The .deb lives with the frozen v3.9.0 snapshot, not beside the scripts.
 PKG_URL="${STORMRAVEN_PKG_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0}"
 VERSION="3.9.0"
