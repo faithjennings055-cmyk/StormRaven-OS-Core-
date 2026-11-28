@@ -187,11 +187,15 @@ jobs:
 
           # --clobber gives each asset a fresh object id, so a reader can never
           # get a half-updated file, only an older complete one.
-          mkdir -p stage && cd stage
+          mkdir -p stage
+          # The scratch list lives OUTSIDE the staging directory. Writing it
+          # inside and uploading ./* published names.txt as a release asset,
+          # which is junk in every download folder and has no sidecar to verify.
           gh release view "$SHA_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > names.txt
+          cd stage
           while read -r n; do
             gh release download "$SHA_TAG" --repo "${{ github.repository }}" --pattern "$n" --dir . --clobber
-          done < names.txt
+          done < ../names.txt
           # Delete then upload. `--clobber` intermittently returns
           # 422 Validation Failed (label=&name=...) on a release with many
           # assets, and when it fails the tag silently does not move, which is
