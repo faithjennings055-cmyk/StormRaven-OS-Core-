@@ -19,11 +19,15 @@
 #   4. Launches `gnome-boxes` as your desktop user directly on the bootable ISO!
 #
 # One-command usage on HP Pro 3500:
-#   curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/vm-win11.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/vm-win11.sh.sha256 && sha256sum -c vm-win11.sh.sha256 && sudo bash vm-win11.sh
+# NOTE: this script is not in publish-scripts.yml yet, so it is fetched from
+# the repo. Move it to scripts-current once it is on the publish list, or
+# the URL 404s. (github raw can serve a stale sidecar for a few minutes
+# after a commit; the release tag does not have that problem.)
+#   curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/vm-win11.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/vm-win11.sh.sha256 && sha256sum -c vm-win11.sh.sha256 && sudo bash vm-win11.sh
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+ARTIFACT_BASE="${STORMRAVEN_ARTIFACT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 ZIP_NAME="StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 ZIP_URL="${CLOUD_URL}/iso/${ZIP_NAME}"
 SHA_URL="${ZIP_URL}.sha256"
@@ -200,7 +204,7 @@ cat > "${PAYLOAD_DIR}/autounattend.xml" << 'EOF'
         <SynchronousCommand wcm:action="add">
           <Order>1</Order>
           <Description>Bootstrap StormRaven OS Windows 11 Edition</Description>
-          <CommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$u='https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app'; $found=$null; foreach ($d in [IO.DriveInfo]::GetDrives()) { $p = Join-Path $d.RootDirectory.FullName 'Install-StormRaven-Win11.ps1'; if (Test-Path $p) { $found=$p; break } }; if ($found) { &amp; $found; exit 0 }; Invoke-WebRequest "$u/install-win11.ps1" -OutFile "$env:TEMP\install-win11.ps1"; Invoke-WebRequest "$u/install-win11.ps1.sha256" -OutFile "$env:TEMP\install-win11.ps1.sha256"; $expected=(Get-Content "$env:TEMP\install-win11.ps1.sha256").Split()[0].ToLower(); $actual=(Get-FileHash "$env:TEMP\install-win11.ps1" -Algorithm SHA256).Hash.ToLower(); if ($actual -ne $expected) { throw 'SHA-256 verification failed for install-win11.ps1' }; &amp; "$env:TEMP\install-win11.ps1""</CommandLine>
+          <CommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$u='https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts'; $found=$null; foreach ($d in [IO.DriveInfo]::GetDrives()) { $p = Join-Path $d.RootDirectory.FullName 'Install-StormRaven-Win11.ps1'; if (Test-Path $p) { $found=$p; break } }; if ($found) { &amp; $found; exit 0 }; Invoke-WebRequest "$u/install-win11.ps1" -OutFile "$env:TEMP\install-win11.ps1"; Invoke-WebRequest "$u/install-win11.ps1.sha256" -OutFile "$env:TEMP\install-win11.ps1.sha256"; $expected=(Get-Content "$env:TEMP\install-win11.ps1.sha256").Split()[0].ToLower(); $actual=(Get-FileHash "$env:TEMP\install-win11.ps1" -Algorithm SHA256).Hash.ToLower(); if ($actual -ne $expected) { throw 'SHA-256 verification failed for install-win11.ps1' }; &amp; "$env:TEMP\install-win11.ps1""</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>

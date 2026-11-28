@@ -13,7 +13,7 @@
 #   and require typing ERASE before touching a block device.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/stormraven-installer && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/stormraven-installer.sha256 && sha256sum -c stormraven-installer.sha256 && sudo bash stormraven-installer --verify-mode
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-installer && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-installer.sha256 && sha256sum -c stormraven-installer.sha256 && sudo bash stormraven-installer --verify-mode
 # =============================================================================
 set +e
 

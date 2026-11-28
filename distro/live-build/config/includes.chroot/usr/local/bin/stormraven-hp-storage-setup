@@ -34,8 +34,12 @@ if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   exec sudo -E bash "$0" "$@"
 fi
 
-WIN11_ISO_URL="https://echo-at-faith-s-workspace-2.skydive.app/file/win11"
-WIN11_SHA_URL="https://echo-at-faith-s-workspace-2.skydive.app/downloads/StormRavenOS-Windows11-25H2-x64.iso.sha256"
+# The Windows 11 image is 7.25 GiB, over GitHub's 2 GiB per-asset cap, so it
+# ships as numbered parts with one joined name. Same bytes either way: the
+# joined part set hashes to 339aba84..., which is what the sidecar names.
+WIN11_PART_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part"
+WIN11_PARTS=4
+WIN11_SHA_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.sha256"
 
 resolve_disk_by_model() {
   local pattern="$1"
@@ -136,9 +140,16 @@ if ! printf '%s' "$WIN11_ISO_SHA" | grep -qE '^[0-9a-f]{64}$'; then
   exit 1
 fi
 
-echo "==> [2/4] Staging Custom Windows 11 Ymir ISO via range-capable endpoint (${WIN11_ISO_URL})..."
+echo "==> [2/4] Staging Windows 11 Ymir ISO from ${WIN11_PARTS} release parts..."
 if [ ! -s "${WIN11_ISO}" ] || [ "$(sha256sum "${WIN11_ISO}" | awk '{print $1}')" != "${WIN11_ISO_SHA}" ]; then
-  curl -fL --retry 3 -C - -o "${WIN11_ISO}.part" "${WIN11_ISO_URL}"
+  for i in $(seq -f "%02g" 0 $((WIN11_PARTS - 1))); do
+    curl -fL --retry 3 -C - -o "${WIN11_ISO}.part${i}" "${WIN11_PART_URL}${i}"
+  done
+  # Join into a temp then move: .part also matches .part*, and cat with the
+  # output as one of its own inputs is unspecified by POSIX. It happens to
+  # work because the shell truncates first, but relying on that is a trap.
+  cat "${WIN11_ISO}".part[0-9][0-9] > "${WIN11_ISO}.part.tmp"
+  mv -f "${WIN11_ISO}.part.tmp" "${WIN11_ISO}.part"
   echo "${WIN11_ISO_SHA}  ${WIN11_ISO}.part" | sha256sum -c -
   mv -f "${WIN11_ISO}.part" "${WIN11_ISO}"
 fi

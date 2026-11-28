@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import hashlib, hmac, json, os, socket, subprocess, sys, time, urllib.request
 
-CLOUD_URL = os.environ.get("STORMRAVEN_CLOUD_URL", "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app")
+CLOUD_URL = os.environ.get("STORMRAVEN_CLOUD_URL", "http://127.0.0.1:8787")
 PYTHON_DIR = "/opt/stormraven/python"
 if os.path.isdir(PYTHON_DIR) and PYTHON_DIR not in sys.path:
     sys.path.insert(0, PYTHON_DIR)

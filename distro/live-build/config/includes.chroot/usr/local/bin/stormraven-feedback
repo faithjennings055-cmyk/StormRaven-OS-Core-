@@ -9,11 +9,20 @@
 # =============================================================================
 set +e
 
-BETA_API="${STORMRAVEN_BETA_API:-https://echo-at-faith-s-workspace-2.skydive.app}"
+# No default host: the beta API has no public endpoint, so a silent fallback
+# would post telemetry at a dead address and report success. Set it
+# explicitly in beta.env, or the command refuses to run.
+BETA_API="${STORMRAVEN_BETA_API:-}"
 USER_CONF="${HOME:-/root}/.config/stormraven/beta.env"
 SYS_CONF="/etc/stormraven/beta.env"
 [ -f "${SYS_CONF}" ] && . "${SYS_CONF}"
 [ -f "${USER_CONF}" ] && . "${USER_CONF}"
+
+if [ -z "${BETA_API}" ]; then
+  echo "stormraven feedback: STORMRAVEN_BETA_API is not set." >&2
+  echo "  Set it in /etc/stormraven/beta.env or ~/.config/stormraven/beta.env" >&2
+  exit 1
+fi
 
 CMD="${1:-}"
 

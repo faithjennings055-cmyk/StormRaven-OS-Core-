@@ -18,19 +18,26 @@
 #      Web Portal (`http://127.0.0.1:3887/Sovereign`) right on your screen!
 #
 # One-command usage on HP Pro 3500:
-#   curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.sh.sha256 && sha256sum -c install-win11.sh.sha256 && sudo bash install-win11.sh
+# NOTE: this script is not in publish-scripts.yml yet, so it is fetched from
+# the repo. Move it to scripts-current once it is on the publish list, or
+# the URL 404s. (github raw can serve a stale sidecar for a few minutes
+# after a commit; the release tag does not have that problem.)
+#   curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/install-win11.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/install-win11.sh.sha256 && sha256sum -c install-win11.sh.sha256 && sudo bash install-win11.sh
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+# The zip and the core .deb are published on the GitHub release. The old
+# variable was called GATEWAY_URL, which implied the user's own machine,
+# but it only ever fetched release artifacts.
+ARTIFACT_BASE="${STORMRAVEN_ARTIFACT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 VERSION="3.9.0"
 ZIP_NAME="StormRavenOS-Win11-Full-v3.9.0-x64.zip"
-ZIP_URL="${CLOUD_URL}/iso/${ZIP_NAME}"
+ZIP_URL="${ARTIFACT_BASE}/${ZIP_NAME}"
 SHA_URL="${ZIP_URL}.sha256"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "ERROR: Please run with sudo:"
-  echo "  curl -fsSLO ${CLOUD_URL}/install-win11.sh && curl -fsSLO ${CLOUD_URL}/install-win11.sh.sha256 && sha256sum -c install-win11.sh.sha256 && sudo bash install-win11.sh"
+  echo "  curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/install-win11.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/install-win11.sh.sha256 && sha256sum -c install-win11.sh.sha256 && sudo bash install-win11.sh"
   exit 1
 fi
 
@@ -93,8 +100,8 @@ fi
 
 # 2. Install StormRaven OS Core .deb package
 echo "==> [2/6] Installing StormRaven OS v${VERSION} Core Package..."
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb?t=$(date +%s)" -o /tmp/stormraven-os.deb
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb.sha256?t=$(date +%s)" -o /tmp/stormraven-os.deb.sha256
+curl -fsSL "${ARTIFACT_BASE}/stormraven-os_${VERSION}_amd64.deb" -o /tmp/stormraven-os.deb
+curl -fsSL "${ARTIFACT_BASE}/stormraven-os_${VERSION}_amd64.deb.sha256" -o /tmp/stormraven-os.deb.sha256
 (cd /tmp && sed -i "s|stormraven-os_${VERSION}_amd64.deb|stormraven-os.deb|g" stormraven-os.deb.sha256 && sha256sum -c stormraven-os.deb.sha256)
 dpkg --force-overwrite -i /tmp/stormraven-os.deb || apt-get install -f -y -qq -o Dpkg::Options::="--force-overwrite"
 rm -f /tmp/stormraven-os.deb /tmp/stormraven-os.deb.sha256

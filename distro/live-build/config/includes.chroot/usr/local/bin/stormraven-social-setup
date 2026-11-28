@@ -13,8 +13,8 @@
 set -euo pipefail
 
 SOCIAL_ENV="/etc/stormraven/social.env"
-BETA_URL="https://echo-at-faith-s-workspace-2.skydive.app/beta"
-SHOWCASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/"
+BETA_URL="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/"
+SHOWCASE_URL="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/"
 
 BRAND_NAME="StormRaven OS"
 BRAND_HANDLE="StormRavenOS"

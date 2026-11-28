@@ -14,7 +14,7 @@
 #   the target serial), and require typing ERASE before touching a block device.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/stormraven-dualboot && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/stormraven-dualboot.sha256 && sha256sum -c stormraven-dualboot.sha256 && sudo bash stormraven-dualboot --verify-mode
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-dualboot && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-dualboot.sha256 && sha256sum -c stormraven-dualboot.sha256 && sudo bash stormraven-dualboot --verify-mode
 #
 # Usage:
 #   sudo stormraven-dualboot list
@@ -29,10 +29,13 @@ set -euo pipefail
 # Downloads use the STABLE edition endpoints (/file/<edition>), which are
 # rename-proof: the server resolves the current canonical filename itself. A
 # rebuild that renames an artifact can never turn these into dead links.
-UBUNTU_ISO_URL="https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu"
-UBUNTU_SHA_URL="https://echo-at-faith-s-workspace-2.skydive.app/downloads/StormRavenOS-Ubuntu-26.04-amd64.iso.sha256"
-WIN11_ISO_URL="https://echo-at-faith-s-workspace-2.skydive.app/file/win11"
-WIN11_SHA_URL="https://echo-at-faith-s-workspace-2.skydive.app/downloads/StormRavenOS-Windows11-25H2-x64.iso.sha256"
+UBUNTU_ISO_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso"
+UBUNTU_SHA_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.sha256"
+# Windows 11 is 7.25 GiB, over GitHub's 2 GiB per-asset cap, so it ships as
+# four numbered parts. Joined they hash to the value the sidecar names.
+WIN11_PART_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part"
+WIN11_PARTS=4
+WIN11_SHA_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.sha256"
 
 # NEVER fall back to a hardcoded checksum. A constant drifts the moment an
 # artifact is rebuilt, and a stale constant silently "verifies" an old build.
@@ -217,7 +220,14 @@ download_and_verify_isos() {
   echo "==> [2/5] Checking & verifying StormRaven OS Custom Windows 11 Ymir ISO (6.8 GB)..."
   if [ ! -s "${WIN11_ISO}" ] || [ "$(sha256sum "${WIN11_ISO}" | awk '{print $1}')" != "${WIN11_ISO_SHA}" ]; then
     rm -f "${WIN11_ISO}.part"
-    curl -fL --retry 3 -C - -o "${WIN11_ISO}.part" "${WIN11_ISO_URL}"
+    for _i in $(seq -f "%02g" 0 $((WIN11_PARTS - 1))); do
+      curl -fL --retry 3 -C - -o "${WIN11_ISO}.part${_i}" "${WIN11_PART_URL}${_i}"
+    done
+    # Join into a temp then move: .part also matches .part*, and cat with the
+    # output as one of its own inputs is unspecified by POSIX. It happens to
+    # work because the shell truncates first, but relying on that is a trap.
+    cat "${WIN11_ISO}".part[0-9][0-9] > "${WIN11_ISO}.part.tmp"
+    mv -f "${WIN11_ISO}.part.tmp" "${WIN11_ISO}.part"
     # Only publish the file once the bytes verify: a partial download never
     # occupies the final name.
     echo "${WIN11_ISO_SHA}  ${WIN11_ISO}.part" | sha256sum -c -
@@ -421,7 +431,14 @@ stage_internal_dualboot() {
   WIN11_ISO_SHA="$(fetch_published_sha 'Windows 11 25H2' "$WIN11_SHA_URL")"
   if [ ! -s "${WIN11_ISO}" ] || [ "$(sha256sum "${WIN11_ISO}" | awk '{print $1}')" != "${WIN11_ISO_SHA}" ]; then
     rm -f "${WIN11_ISO}.part"
-    curl -fL --retry 3 -C - -o "${WIN11_ISO}.part" "${WIN11_ISO_URL}"
+    for _i in $(seq -f "%02g" 0 $((WIN11_PARTS - 1))); do
+      curl -fL --retry 3 -C - -o "${WIN11_ISO}.part${_i}" "${WIN11_PART_URL}${_i}"
+    done
+    # Join into a temp then move: .part also matches .part*, and cat with the
+    # output as one of its own inputs is unspecified by POSIX. It happens to
+    # work because the shell truncates first, but relying on that is a trap.
+    cat "${WIN11_ISO}".part[0-9][0-9] > "${WIN11_ISO}.part.tmp"
+    mv -f "${WIN11_ISO}.part.tmp" "${WIN11_ISO}.part"
     echo "${WIN11_ISO_SHA}  ${WIN11_ISO}.part" | sha256sum -c -
     mv -f "${WIN11_ISO}.part" "${WIN11_ISO}"
   fi
@@ -548,8 +565,8 @@ case "${1:-list}" in
       exec sudo /usr/local/bin/make-ventoy-usb.sh "$@"
     else
       TMP_VTOY="$(mktemp /tmp/make-ventoy-usb.XXXXXX.sh)"
-      curl -fsSL "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh" -o "${TMP_VTOY}"
-      curl -fsSL "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh.sha256" -o "${TMP_VTOY}.sha256"
+      curl -fsSL "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh" -o "${TMP_VTOY}"
+      curl -fsSL "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh.sha256" -o "${TMP_VTOY}.sha256"
       sed -i "s|make-ventoy-usb.sh|${TMP_VTOY}|g" "${TMP_VTOY}.sha256"
       sha256sum -c "${TMP_VTOY}.sha256"
       chmod +x "${TMP_VTOY}"

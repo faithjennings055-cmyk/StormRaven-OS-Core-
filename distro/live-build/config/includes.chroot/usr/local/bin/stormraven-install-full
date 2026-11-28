@@ -24,7 +24,8 @@
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+ARTIFACT_BASE="${STORMRAVEN_ARTIFACT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
+SCRIPTS_BASE="${STORMRAVEN_SCRIPTS_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current}"
 VERSION="3.9.0"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -40,8 +41,8 @@ export DEBIAN_FRONTEND=noninteractive
 
 # 1. Install StormRaven OS .deb package (Kernel, Pantheon, CLI, Systemd Services)
 echo "==> [1/7] Installing StormRaven OS Core Package (stormraven-os_${VERSION}_amd64.deb)..."
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb" -o /tmp/stormraven-os.deb
-curl -fsSL "${CLOUD_URL}/iso/stormraven-os_${VERSION}_amd64.deb.sha256" -o /tmp/stormraven-os.deb.sha256
+curl -fsSL "${ARTIFACT_BASE}/stormraven-os_${VERSION}_amd64.deb" -o /tmp/stormraven-os.deb
+curl -fsSL "${ARTIFACT_BASE}/stormraven-os_${VERSION}_amd64.deb.sha256" -o /tmp/stormraven-os.deb.sha256
 (cd /tmp && sed -i "s|stormraven-os_${VERSION}_amd64.deb|stormraven-os.deb|g" stormraven-os.deb.sha256 && sha256sum -c stormraven-os.deb.sha256)
 dpkg -i /tmp/stormraven-os.deb || apt-get install -f -y -qq
 rm -f /tmp/stormraven-os.deb /tmp/stormraven-os.deb.sha256
@@ -83,16 +84,16 @@ fi
 
 # 4. Run HP w2558hc / W2072a Driver + 36 Native Desktop Apps + Smart `install` CLI Setup
 echo "==> [4/7] Configuring HP w2558hc / W2072a Monitor Drivers & All 36 Native Apps..."
-curl -fsSL "${CLOUD_URL}/upgrade-live.sh" -o /tmp/upgrade-live.sh
-curl -fsSL "${CLOUD_URL}/upgrade-live.sh.sha256" -o /tmp/upgrade-live.sh.sha256
+curl -fsSL "${SCRIPTS_BASE}/upgrade-live.sh" -o /tmp/upgrade-live.sh
+curl -fsSL "${SCRIPTS_BASE}/upgrade-live.sh.sha256" -o /tmp/upgrade-live.sh.sha256
 (cd /tmp && sha256sum -c upgrade-live.sh.sha256)
 bash /tmp/upgrade-live.sh
 rm -f /tmp/upgrade-live.sh /tmp/upgrade-live.sh.sha256
 
 # 5. Apply Ymir Edition Cryo-Glass HUD, Dark GTK/Openbox Theme, Runes & Cloud Bridge
 echo "==> [5/7] Applying Ymir Edition Cryo-Glass 3-Panel HUD, Runes & Mobile Bridge..."
-curl -fsSL "${CLOUD_URL}/upgrade-void.sh" -o /tmp/upgrade-void.sh
-curl -fsSL "${CLOUD_URL}/upgrade-void.sh.sha256" -o /tmp/upgrade-void.sh.sha256
+curl -fsSL "${SCRIPTS_BASE}/upgrade-void.sh" -o /tmp/upgrade-void.sh
+curl -fsSL "${SCRIPTS_BASE}/upgrade-void.sh.sha256" -o /tmp/upgrade-void.sh.sha256
 (cd /tmp && sha256sum -c upgrade-void.sh.sha256)
 bash /tmp/upgrade-void.sh
 rm -f /tmp/upgrade-void.sh /tmp/upgrade-void.sh.sha256

@@ -5,7 +5,8 @@
 set -euo pipefail
 
 POOL_DIR="/var/lib/libvirt/images"
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+# vm-win11.sh is not on the publish list yet, so it comes from the repo.
+SCRIPTS_BASE="${STORMRAVEN_SCRIPTS_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin}"
 
 usage() {
   cat <<EOF
@@ -49,8 +50,8 @@ case "${cmd}" in
       exec sudo /usr/local/bin/vm-win11.sh "$@"
     else
       tmp_vm="$(mktemp /tmp/vm-win11.XXXXXX.sh)"
-      curl -fsSL "${CLOUD_URL}/vm-win11.sh" -o "${tmp_vm}"
-      curl -fsSL "${CLOUD_URL}/vm-win11.sh.sha256" -o "${tmp_vm}.sha256"
+      curl -fsSL "${SCRIPTS_BASE}/vm-win11.sh" -o "${tmp_vm}"
+      curl -fsSL "${SCRIPTS_BASE}/vm-win11.sh.sha256" -o "${tmp_vm}.sha256"
       expected_sha="$(awk '{print $1}' "${tmp_vm}.sha256" | head -n 1)"
       echo "${expected_sha}  ${tmp_vm}" | sha256sum -c - >/dev/null
       chmod 0755 "${tmp_vm}"
