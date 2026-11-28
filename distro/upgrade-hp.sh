@@ -49,7 +49,7 @@ if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   exit 0
 fi
 
-RAW_BASE="${STORMRAVEN_RAW_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main}"
+RAW_BASE="${STORMRAVEN_RAW_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current}"
 CLOUD_URL="${STORMRAVEN_CLOUD_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
 
 TARGET_LABEL="${STORMRAVEN_TARGET_LABEL:-}"
