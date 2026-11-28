@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Odin Leviathan Core
+GenericName=StormRaven Kernel Console
+Comment=Odin Pantheon - kernel status, telemetry, Heimdall gate
+Exec=xterm -bg "#050811" -fg "#38bdf8" -fa "JetBrains Mono" -fs 11 -T "Odin // Leviathan Core" -e bash -lc "command -v odin >/dev/null 2>&1 && odin telemetry || stormraven status; exec bash"
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Utility;StormRaven;
+Keywords=stormraven;odin;kernel;pantheon;ymir;

@@ -1,0 +1,407 @@
+/* StormRaven OS: Ymir Edition — Cryo-Glass HUD Styling (Matches IMG_0178.PNG Mockup) */
+.ymir-hud-stage {
+  position: relative;
+  width: 100%;
+  min-height: 680px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #040914 url('/ymir-edition-bg.png') center center / cover no-repeat;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 50px rgba(14, 165, 233, 0.25), inset 0 0 80px rgba(2, 6, 23, 0.75);
+  display: grid;
+  grid-template-columns: 370px 1fr 410px;
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+  padding: 20px;
+  font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (max-width: 1024px) {
+  .ymir-hud-stage {
+    grid-template-columns: 1fr;
+    background-position: center top;
+    padding: 12px;
+  }
+}
+
+.ymir-cryo-window {
+  background: linear-gradient(160deg, rgba(8, 20, 38, 0.86) 0%, rgba(4, 11, 24, 0.92) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  border-radius: 8px;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.8),
+    0 0 22px rgba(56, 189, 248, 0.22),
+    inset 0 1px 0 rgba(224, 242, 254, 0.35);
+  color: #e0f2fe;
+  overflow: hidden;
+  position: relative;
+}
+
+.ymir-cryo-window::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #7dd3fc, #ffffff, #38bdf8, transparent);
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+.ymir-win-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: linear-gradient(90deg, rgba(12, 32, 58, 0.95), rgba(7, 19, 36, 0.9));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 11px;
+  color: #7dd3fc;
+}
+
+.ymir-win-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid #38bdf8;
+  border-radius: 4px;
+  color: #e0f2fe;
+  font-weight: 800;
+  margin-right: 8px;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+.ymir-win-runebar {
+  letter-spacing: 3px;
+  color: rgba(186, 230, 253, 0.75);
+  font-size: 10px;
+}
+
+.ymir-win-controls {
+  display: flex;
+  gap: 6px;
+  font-size: 10px;
+  color: #7dd3fc;
+}
+
+.ymir-win-body {
+  padding: 14px;
+}
+
+.ymir-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0f9ff;
+  letter-spacing: 0.5px;
+  margin: 0 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+/* Kernel Forge Status Layout */
+.ymir-forge-grid {
+  display: grid;
+  grid-template-columns: 1fr 118px;
+  gap: 12px;
+  align-items: center;
+}
+
+.ymir-meter-row {
+  margin-bottom: 9px;
+}
+
+.ymir-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #bae6fd;
+  margin-bottom: 4px;
+}
+
+.ymir-meter-track {
+  height: 12px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 3px;
+  padding: 1px;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.ymir-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #e0f2fe);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+.ymir-meter-val {
+  position: absolute;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #f0f9ff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Circular Reactor Gauge */
+.ymir-reactor-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ymir-reactor-dial {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.35) 0%, rgba(7, 18, 36, 0.95) 68%);
+  border: 2px solid rgba(125, 211, 252, 0.65);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.45), inset 0 0 15px rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.ymir-reactor-dial::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1px dashed rgba(186, 230, 253, 0.55);
+  animation: ymirSpin 18s linear infinite;
+}
+
+.ymir-reactor-core {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #7dd3fc 45%, #0284c7 100%);
+  box-shadow: 0 0 18px #38bdf8, 0 0 32px #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #020617;
+}
+
+@keyframes ymirSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ymir-waveform {
+  width: 100%;
+  height: 28px;
+}
+
+/* RunicSys Module Tiles */
+.ymir-runicsys-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ymir-rune-tile {
+  height: 48px;
+  background: linear-gradient(180deg, rgba(14, 38, 68, 0.9), rgba(6, 16, 32, 0.95));
+  border: 1px solid rgba(125, 211, 252, 0.5);
+  border-radius: 6px;
+  color: #e0f2fe;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.15);
+}
+
+.ymir-rune-tile span {
+  font-size: 8px;
+  color: #7dd3fc;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+.ymir-rune-tile:hover,
+.ymir-rune-tile.active {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.35), rgba(14, 116, 144, 0.5));
+  border-color: #f0f9ff;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.75);
+  transform: translateY(-2px);
+}
+
+/* Center Crest Area */
+.ymir-center-stage {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 14px;
+  pointer-events: none;
+}
+
+@media (max-width: 1024px) {
+  .ymir-center-stage {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 220px;
+  }
+}
+
+.ymir-crest-banner {
+  pointer-events: auto;
+  background: rgba(4, 12, 26, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  border-radius: 10px;
+  padding: 8px 16px;
+  text-align: center;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+}
+
+.ymir-crest-banner h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 3px;
+  color: #f0f9ff;
+  text-shadow: 0 0 12px #38bdf8;
+}
+
+.ymir-crest-banner p {
+  margin: 3px 0 0;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: #7dd3fc;
+}
+
+/* Top-Right Runic Command Console */
+.ymir-rune-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ymir-rune-cmd-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: rgba(6, 18, 36, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.ymir-rune-cmd-btn:hover,
+.ymir-rune-cmd-btn.active {
+  background: rgba(14, 165, 233, 0.25);
+  border-color: #7dd3fc;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  transform: translateX(3px);
+}
+
+.ymir-rune-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #7dd3fc;
+  font-weight: 700;
+  margin-right: 10px;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+}
+
+.ymir-rune-status {
+  font-size: 10px;
+  color: #38bdf8;
+  text-transform: uppercase;
+}
+
+.ymir-cmd-readout {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: rgba(2, 6, 16, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #bae6fd;
+  max-height: 88px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+/* Bottom-Right RavenNest Virtual Server 3D Isometric Topology */
+.ymir-ravennest-map {
+  position: relative;
+  height: 235px;
+  background:
+    radial-gradient(circle at 50% 55%, rgba(56, 189, 248, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(3, 9, 20, 0.8), rgba(2, 6, 14, 0.95));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ymir-iso-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: #f0f9ff;
+  font-family: inherit;
+  transition: transform 0.18s ease, filter 0.18s ease;
+  padding: 4px;
+}
+
+.ymir-iso-node:hover,
+.ymir-iso-node.active {
+  transform: translateY(-4px) scale(1.06);
+  filter: drop-shadow(0 0 12px #38bdf8);
+}
+
+.ymir-iso-node-title {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0f9ff;
+  text-shadow: 0 0 8px #0284c7, 0 1px 2px #000;
+}
+
+.ymir-iso-node-sub {
+  font-size: 8px;
+  color: #7dd3fc;
+  letter-spacing: 0.4px;
+}

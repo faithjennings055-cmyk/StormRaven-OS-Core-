@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Freya Sovereign AI
+GenericName=Sovereign AI Companion
+Comment=Freya - conversational sovereign AI with local adaptive memory
+Exec=xterm -bg "#050811" -fg "#a855f7" -fa "JetBrains Mono" -fs 11 -T "Freya // Sovereign AI" -e bash -lc "command -v freya >/dev/null 2>&1 && exec freya; echo 'Freya CLI not present on this image.'; exec bash"
+Icon=system-help
+Terminal=false
+Categories=Utility;StormRaven;
+Keywords=stormraven;freya;ai;assistant;

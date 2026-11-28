@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=StormRaven Verification Gate
+GenericName=Zero-Trust Artifact Audit
+Comment=Re-verify ISO, profile, APK, and sidecar integrity
+Exec=xterm -bg "#050811" -fg "#4ade80" -fa "JetBrains Mono" -fs 11 -T "Verification Gate" -e bash -lc "for c in verify-gov-grade stormraven-verify verify; do command -v \$c >/dev/null 2>&1 && exec \$c; done; echo 'Verification gate not present on this image.'; exec bash"
+Icon=security-high
+Terminal=false
+Categories=System;Security;StormRaven;
+Keywords=verify;checksum;gate;audit;

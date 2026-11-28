@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=StormRaven OS HUD
+GenericName=Ymir Edition HUD
+Comment=Three-panel cryo-glass Ymir HUD and Nine Realms dashboard
+Exec=bash -lc 'URL=/opt/stormraven/webapp/index.html; [ -f "$URL" ] || URL="$STORMRAVEN_GATEWAY"; if [ -x /usr/local/bin/stormraven-hud ]; then exec stormraven-hud; elif command -v xdg-open >/dev/null 2>&1; then exec xdg-open "$URL"; fi'
+Icon=applications-internet
+Terminal=false
+Categories=Network;StormRaven;
+Keywords=stormraven;hud;ymir;realms;

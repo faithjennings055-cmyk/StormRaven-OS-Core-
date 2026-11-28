@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050811">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SR CrimeMap">
+<title>StormRaven OS — Crime Stoppers CAD Map, Alert System &amp; RF Scanner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #04070e;
+    --panel: #0a1120;
+    --border: rgba(56, 189, 248, 0.42);
+    --cyan: #38bdf8;
+    --teal: #14b8a6;
+    --purple: #a855f7;
+    --green: #4ade80;
+    --amber: #facc15;
+    --red: #f87171;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg) !important;
+    color: var(--text) !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 14px; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 0 28px rgba(14, 165, 233, 0.2);
+  }
+  .brand-title { font-size: 16px; font-weight: 800; color: var(--cyan); letter-spacing: 0.05em; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(74, 222, 128, 0.14);
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
+  /* Priority Alert Banner */
+  #alertBanner {
+    display: none;
+    background: linear-gradient(90deg, rgba(220, 38, 38, 0.92), rgba(153, 27, 27, 0.95));
+    border: 2px solid #fca5a5;
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 13.5px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 0 32px rgba(239, 68, 68, 0.65);
+    animation: alertPulse 1.2s infinite alternate;
+  }
+  @keyframes alertPulse {
+    from { box-shadow: 0 0 14px rgba(239, 68, 68, 0.45); }
+    to { box-shadow: 0 0 36px rgba(239, 68, 68, 0.95); }
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 860px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #crimeMap {
+    width: 100%;
+    height: 360px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: #030710;
+  }
+  /* Dark-mode filter for OpenStreetMap tiles so the map matches StormRaven Ethereal Void */
+  .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+  }
+  .leaflet-container {
+    background: #04070e !important;
+    font-family: inherit;
+  }
+  .lcd-box {
+    background: #02050a;
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.15);
+  }
+  .lcd-freq {
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+  }
+  .lcd-service { font-size: 13px; font-weight: 700; color: #f8fafc; margin-top: 3px; }
+  .lcd-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--amber);
+    margin-top: 5px;
+  }
+  canvas {
+    width: 100%;
+    height: 96px;
+    background: #020409;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    display: block;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  button, .btn-link, input, select {
+    -webkit-appearance: none;
+    appearance: none;
+    background: #0d182c;
+    color: #e0f2fe;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  button, .btn-link { cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+  button.primary, .btn-link.primary {
+    background: linear-gradient(135deg, #0284c7, #38bdf8);
+    color: #020814;
+    font-weight: 800;
+    border: 0;
+  }
+  button.danger {
+    background: linear-gradient(135deg, #dc2626, #f87171);
+    color: #fff;
+    font-weight: 800;
+    border: 0;
+  }
+  .sev-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .sev-critical { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid #ef4444; }
+  .sev-high { background: rgba(245, 158, 11, 0.22); color: #fde047; border: 1px solid #f59e0b; }
+  .sev-normal { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid #38bdf8; }
+  .freq-table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th {
+    text-align: left;
+    padding: 7px 8px;
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--cyan);
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 7px 8px; border-bottom: 1px solid rgba(56, 189, 248, 0.15); }
+  tr.freq-row { cursor: pointer; }
+  tr.freq-row:hover, tr.freq-row.active { background: rgba(56, 189, 248, 0.18); }
+  .rule-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .rule-tag {
+    background: rgba(168, 85, 247, 0.18);
+    border: 1px solid rgba(168, 85, 247, 0.55);
+    color: #e9d5ff;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  code {
+    display: block;
+    background: #02050a;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    padding: 9px;
+    border-radius: 8px;
+    color: #7dd3fc;
+    font-size: 11px;
+    word-break: break-all;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand-title">✦ STORMRAVEN OS · CRIME STOPPERS TACTICAL CAD MAP &amp; RF ALERT SYSTEM</div>
+      <div class="brand-sub">Real-Time Emergency Scanner + Live Incident GIS Map + Automated Priority Alert Engine</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <a class="btn-link" href="/crimestoppers.mobileconfig" style="padding:5px 10px;font-size:11px;">📱 Install iOS App Profile</a>
+      <button id="testAlertBtn" class="danger">🚨 Trigger Priority Alert Test</button>
+      <div id="scanStatePill" class="status-pill">● SCAN + ALERTS ARMED</div>
+    </div>
+  </header>
+
+  <!-- Flashing Priority Alert Banner -->
+  <div id="alertBanner">
+    <div id="alertBannerText">🚨 PRIORITY DISPATCH ALERT: [10-33 EMERGENCY] Shots Fired / Armed BOLO — Sector 1</div>
+    <button id="ackAlertBtn" style="background:#050811;color:#fff;border:1px solid #fff;">Acknowledge &amp; Silence</button>
+  </div>
+
+  <!-- Top Row: Live Tactical GIS Map + RF Scanner & Alert Rules -->
+  <div class="grid-2">
+    <!-- Left: Live Crime Stoppers Tactical Incident Map -->
+    <div class="card" style="margin-bottom:0">
+      <h2>
+        <span>🗺️ Live Crime Stoppers GIS Incident &amp; Dispatch Map</span>
+        <div style="display:flex;gap:6px;">
+          <button id="locateMeBtn" style="padding:4px 9px;font-size:11px;">📍 Center on My GPS</button>
+          <button id="fitPinsBtn" style="padding:4px 9px;font-size:11px;">🔍 Fit All Incidents</button>
+        </div>
+      </h2>
+      <div id="crimeMap"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>💡 Tip: Tap anywhere on the map to auto-fill coordinates, or enter any street/city in the dispatch form below.</span>
+        <span style="color:var(--cyan)" id="mapCoordReadout">LAT: 34.2576 · LON: -88.7034</span>
+      </div>
+    </div>
+
+    <!-- Right: RF VFO Waterfall + Priority Alert Rule Engine -->
+    <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
+      <div>
+        <h2>
+          <span>📡 Huginn-SDR VFO &amp; Priority Alert Rules</span>
+          <span id="vfoBankTag" style="color:var(--amber)">BANK: PUBLIC SAFETY</span>
+        </h2>
+        <div class="lcd-box">
+          <div class="lcd-freq" id="lcdFreq">155.4750 MHz</div>
+          <div class="lcd-service" id="lcdService">VLAW31 — Law Enforcement Mutual Aid</div>
+          <div class="lcd-meta">
+            <span id="lcdBand">BAND: VHF-Hi</span>
+            <span id="lcdMode">MODE: NFM</span>
+            <span id="lcdTone">TONE: 156.7 Hz</span>
+            <span id="lcdRssi">RSSI: -62 dBm</span>
+          </div>
+        </div>
+        <canvas id="waterfallCanvas" width="460" height="96"></canvas>
+        <div class="controls">
+          <button id="toggleScanBtn" class="primary">⏸ Hold Channel</button>
+          <button id="nextChBtn">⏭ Next Freq</button>
+          <button id="audioAlertToggleBtn">🔔 Audio Siren: ON</button>
+          <a class="btn-link" href="https://openmhz.com/systems" target="_blank" rel="noopener">OpenMHZ ↗</a>
+          <a class="btn-link" href="https://www.broadcastify.com/listen/" target="_blank" rel="noopener">Broadcastify ↗</a>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;border-top:1px solid rgba(56,189,248,0.22);padding-top:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:var(--cyan);">⚡ Active Auto-Alert Triggers (Keywords / 10-Codes):</div>
+        <div class="rule-tags" id="ruleTagsWrap"></div>
+        <form id="addRuleForm" style="display:flex;gap:6px;margin-top:8px;">
+          <input id="newRuleInput" type="text" placeholder="Add trigger keyword (e.g. 10-33, BOLO, Robbery, Pursuit)..." style="flex:1;" />
+          <button type="submit">+ Add Trigger</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Middle Card: Crime Stoppers Dispatch & Map Pin Entry + Live Blotter -->
+  <div class="card">
+    <h2>
+      <span>🚨 Crime Stoppers Live Incident Blotter &amp; Map Dispatcher</span>
+      <div style="display:flex;gap:6px;">
+        <button id="enablePushBtn" style="padding:5px 10px;font-size:11px;">📲 Enable Browser/iOS Alerts</button>
+        <button id="exportCsvBtn" style="padding:5px 10px;font-size:11px;">⬇ Export CSV Report</button>
+      </div>
+    </h2>
+    <form id="blotterForm" style="display:grid;grid-template-columns:110px 140px 1fr 1.2fr 120px auto;gap:8px;margin-bottom:12px;">
+      <select id="incSev">
+        <option value="critical">🔴 CRITICAL</option>
+        <option value="high">🟡 HIGH / BOLO</option>
+        <option value="normal" selected>🔵ADVISORY</option>
+      </select>
+      <input id="incUnit" type="text" placeholder="Unit / Agency" required />
+      <input id="incLoc" type="text" placeholder="Address / City or Lat,Lon" required />
+      <input id="incNote" type="text" placeholder="Incident / 10-Code (triggers alert if matched)" required />
+      <input id="incCoords" type="text" placeholder="Lat, Lon (optional)" />
+      <button type="submit" class="primary">+ Post &amp; Map</button>
+    </form>
+    <style>
+      @media (max-width: 860px) {
+        #blotterForm { grid-template-columns: 1fr 1fr !important; }
+      }
+    </style>
+    <div class="freq-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>Time</th>
+            <th>Freq (MHz)</th>
+            <th>Unit / Agency</th>
+            <th>Location / Sector</th>
+            <th>Incident / Dispatch Summary</th>
+            <th>Map</th>
+          </tr>
+        </thead>
+        <tbody id="blotterBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Frequency Bank Table -->
+  <div class="card">
+    <h2><span>Pre-Programmed Emergency Services Frequency Bank (Tap Any Channel to Tune)</span></h2>
+    <div class="freq-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Band</th>
+            <th>Frequency</th>
+            <th>Mode</th>
+            <th>CTCSS / NAC</th>
+            <th>Emergency Service / Tactical Designation</th>
+          </tr>
+        </thead>
+        <tbody id="freqTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const CHANNELS = [
+  { band: 'VHF-Hi', freq: '155.4750', mode: 'NFM', tone: '156.7 Hz', service: 'VLAW31 — National Law Enforcement Mutual Aid' },
+  { band: 'VHF-Hi', freq: '154.2800', mode: 'NFM', tone: '156.7 Hz', service: 'VFIRE21 — National Fire Mutual Aid Calling' },
+  { band: 'VHF-Hi', freq: '155.3400', mode: 'NFM', tone: '156.7 Hz', service: 'VMED28 — National EMS / Air Ambulance Calling' },
+  { band: 'VHF-Hi', freq: '154.3250', mode: 'NFM', tone: 'CSQ', service: 'County Fire & Rescue Dispatch Primary' },
+  { band: 'VHF-Hi', freq: '155.1600', mode: 'NFM', tone: '127.3 Hz', service: 'Search & Rescue (SAR) National Tactical' },
+  { band: 'Airband', freq: '121.5000', mode: 'AM', tone: 'AM Guard', service: 'International Aeronautical Emergency (121.5 Guard)' },
+  { band: 'UHF-Med', freq: '462.9500', mode: 'NFM', tone: 'MED-9', service: 'UHF EMS Paramedic / Hospital Telemetry Calling' },
+  { band: 'UHF-Tac', freq: '453.2125', mode: 'P25/NFM', tone: 'NAC 293', service: 'UTAC41 — National UHF Public Safety Tactical' },
+  { band: '700-P25', freq: '769.24375', mode: 'P25', tone: 'NAC 293', service: '7CALL50 — 700 MHz Public Safety Trunked Interop' },
+  { band: '800-P25', freq: '851.0125', mode: 'P25/NFM', tone: 'NAC 293', service: '8CALL90 — 800 MHz Public Safety National Calling' },
+  { band: 'NOAA-WX', freq: '162.5500', mode: 'NFM', tone: '1050 Hz SAME', service: 'NOAA Weather Radio (WX1) — All Hazards Emergency Alert' }
+];
+
+let currentIdx = 0;
+let scanning = true;
+let audioSirenEnabled = true;
+
+// Web Audio API Klaxon / Dispatch Tone Synthesizer (zero external audio files needed)
+function playAlertTone(severity = 'critical') {
+  if (!audioSirenEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const freqs = severity === 'critical' ? [880, 1320, 880, 1320] : [660, 880];
+    freqs.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now + i * 0.16);
+      gain.gain.setValueAtTime(0.12, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (i + 1) * 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + (i + 1) * 0.16);
+    });
+  } catch (e) {}
+}
+
+// Alert Keyword Rules
+let alertRules = ['10-33', 'BOLO', 'SHOTS FIRED', 'PURSUIT', 'ROBBERY', 'ARMED', 'AMBER', 'MEDEVAC'];
+const ruleTagsWrap = document.getElementById('ruleTagsWrap');
+function renderRules() {
+  ruleTagsWrap.innerHTML = '';
+  alertRules.forEach((r) => {
+    const span = document.createElement('span');
+    span.className = 'rule-tag';
+    span.textContent = '⚡ ' + r;
+    ruleTagsWrap.appendChild(span);
+  });
+}
+renderRules();
+
+document.getElementById('addRuleForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const val = document.getElementById('newRuleInput').value.trim().toUpperCase();
+  if (val && !alertRules.includes(val)) {
+    alertRules.push(val);
+    renderRules();
+  }
+  document.getElementById('newRuleInput').value = '';
+});
+
+function triggerPriorityAlert(summaryText, severity = 'critical') {
+  const banner = document.getElementById('alertBanner');
+  document.getElementById('alertBannerText').textContent = '🚨 PRIORITY CRIME STOPPERS ALERT: ' + summaryText;
+  banner.style.display = 'flex';
+  playAlertTone(severity);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('🚨 Crime Stoppers Priority Alert', { body: summaryText });
+  }
+}
+
+document.getElementById('ackAlertBtn').addEventListener('click', () => {
+  document.getElementById('alertBanner').style.display = 'none';
+});
+
+document.getElementById('testAlertBtn').addEventListener('click', () => {
+  triggerPriorityAlert('[VLAW31 155.4750 MHz] 10-33 Armed BOLO Vehicle Pursuit — Highway 45 Northbound', 'critical');
+});
+
+document.getElementById('audioAlertToggleBtn').addEventListener('click', (e) => {
+  audioSirenEnabled = !audioSirenEnabled;
+  e.target.textContent = '🔔 Audio Siren: ' + (audioSirenEnabled ? 'ON' : 'MUTED');
+});
+
+document.getElementById('enablePushBtn').addEventListener('click', async () => {
+  if ('Notification' in window) {
+    const perm = await Notification.requestPermission();
+    alert('Browser Alert Permission: ' + perm);
+  }
+});
+
+// Initialize Leaflet Tactical GIS Map
+const map = L.map('crimeMap').setView([34.2576, -88.7034], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap · StormRaven Crime Stoppers GIS'
+}).addTo(map);
+
+const markersGroup = L.featureGroup().addTo(map);
+
+map.on('click', (e) => {
+  const lat = e.latlng.lat.toFixed(4);
+  const lon = e.latlng.lng.toFixed(4);
+  document.getElementById('incCoords').value = `${lat}, ${lon}`;
+  document.getElementById('mapCoordReadout').textContent = `LAT: ${lat} · LON: ${lon}`;
+});
+
+document.getElementById('locateMeBtn').addEventListener('click', () => {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude, longitude } = pos.coords;
+      map.setView([latitude, longitude], 14);
+      document.getElementById('incCoords').value = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+    });
+  }
+});
+
+document.getElementById('fitPinsBtn').addEventListener('click', () => {
+  if (markersGroup.getLayers().length > 0) {
+    map.fitBounds(markersGroup.getBounds().pad(0.25));
+  }
+});
+
+// Pre-seeded + live incidents
+let incidents = [
+  {
+    id: 'inc-1',
+    sev: 'critical',
+    time: new Date().toLocaleTimeString(),
+    freq: '155.4750',
+    unit: 'SO-Unit 14 / VLAW31',
+    loc: 'Main St & US-45 Corridor',
+    note: 'BOLO Alert: Silver sedan, plate unknown — perimeter units advised',
+    lat: 34.2595,
+    lon: -88.7048
+  },
+  {
+    id: 'inc-2',
+    sev: 'high',
+    time: new Date().toLocaleTimeString(),
+    freq: '154.2800',
+    unit: 'Engine 3 / VFIRE21',
+    loc: 'Industrial Pkwy Sector 2',
+    note: 'Structure alarm dispatch — tactical channel 2 active',
+    lat: 34.2480,
+    lon: -88.7160
+  },
+  {
+    id: 'inc-3',
+    sev: 'normal',
+    time: new Date().toLocaleTimeString(),
+    freq: '155.3400',
+    unit: 'Medic 7 / VMED28',
+    loc: 'Regional Medical Helipad',
+    note: 'MedEvac LZ clear and standing by on 155.3400 MHz',
+    lat: 34.2650,
+    lon: -88.6920
+  }
+];
+
+function renderIncidentsAndMap() {
+  const tbody = document.getElementById('blotterBody');
+  tbody.innerHTML = '';
+  markersGroup.clearLayers();
+
+  incidents.forEach((inc, idx) => {
+    const color = inc.sev === 'critical' ? '#ef4444' : inc.sev === 'high' ? '#f59e0b' : '#38bdf8';
+    const circle = L.circleMarker([inc.lat, inc.lon], {
+      radius: inc.sev === 'critical' ? 11 : 8,
+      color: color,
+      fillColor: color,
+      fillOpacity: 0.55,
+      weight: 2
+    }).addTo(markersGroup);
+
+    circle.bindPopup(
+      `<div style="font-family:monospace;font-size:12px;color:#050811;">
+        <strong>[${inc.sev.toUpperCase()}] ${inc.unit} (${inc.freq} MHz)</strong><br>
+        <b>Loc:</b> ${inc.loc}<br>
+        <b>Note:</b> ${inc.note}<br>
+        <b>Time:</b> ${inc.time}
+      </div>`
+    );
+
+    const tr = document.createElement('tr');
+    const sevCls = inc.sev === 'critical' ? 'sev-critical' : inc.sev === 'high' ? 'sev-high' : 'sev-normal';
+    tr.innerHTML = `
+      <td><span class="sev-badge ${sevCls}">${inc.sev}</span></td>
+      <td style="color:#94a3b8">${inc.time}</td>
+      <td style="color:#38bdf8;font-weight:700">${inc.freq}</td>
+      <td style="color:#facc15">${inc.unit}</td>
+      <td>${inc.loc}</td>
+      <td>${inc.note}</td>
+      <td><button type="button" data-zoom="${idx}" style="padding:3px 8px;font-size:11px;">🎯 View Pin</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.querySelectorAll('[data-zoom]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inc = incidents[Number(btn.dataset.zoom)];
+      if (inc) {
+        map.setView([inc.lat, inc.lon], 15);
+      }
+    });
+  });
+}
+
+renderIncidentsAndMap();
+
+// Geocode address via OpenStreetMap Nominatim if coordinates not manually clicked
+async function resolveCoordinates(locText, coordsText) {
+  if (coordsText && coordsText.includes(',')) {
+    const parts = coordsText.split(',').map((s) => parseFloat(s.trim()));
+    if (!isNaN(parts[0]) && !isNaN(parts[1])) return { lat: parts[0], lon: parts[1] };
+  }
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(locText);
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data && data[0]) {
+      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+    }
+  } catch (e) {}
+  const center = map.getCenter();
+  return {
+    lat: center.lat + (Math.random() - 0.5) * 0.015,
+    lon: center.lng + (Math.random() - 0.5) * 0.015
+  };
+}
+
+document.getElementById('blotterForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const sev = document.getElementById('incSev').value;
+  const unit = document.getElementById('incUnit').value.trim();
+  const loc = document.getElementById('incLoc').value.trim();
+  const note = document.getElementById('incNote').value.trim();
+  const coordsText = document.getElementById('incCoords').value.trim();
+  const ch = CHANNELS[currentIdx];
+
+  const { lat, lon } = await resolveCoordinates(loc, coordsText);
+  const upperNote = note.toUpperCase();
+  const matchedRule = alertRules.find((r) => upperNote.includes(r));
+  const finalSev = matchedRule ? 'critical' : sev;
+
+  const entry = {
+    id: 'inc-' + Date.now(),
+    sev: finalSev,
+    time: new Date().toLocaleTimeString(),
+    freq: ch.freq,
+    unit,
+    loc,
+    note,
+    lat,
+    lon
+  };
+
+  incidents.unshift(entry);
+  renderIncidentsAndMap();
+  map.setView([lat, lon], 14);
+
+  if (finalSev === 'critical' || matchedRule) {
+    triggerPriorityAlert(`[${unit} · ${ch.freq} MHz] ${loc} — ${note}`, 'critical');
+  }
+
+  // Also persist to server API
+  fetch('/scanner/alerts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(entry)
+  }).catch(() => {});
+
+  document.getElementById('incUnit').value = '';
+  document.getElementById('incLoc').value = '';
+  document.getElementById('incNote').value = '';
+  document.getElementById('incCoords').value = '';
+});
+
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  const rows = [['Severity', 'Time', 'Frequency_MHz', 'Unit_Agency', 'Location', 'Latitude', 'Longitude', 'Incident_Summary']];
+  incidents.forEach((l) => rows.push([l.sev, l.time, l.freq, l.unit, l.loc, l.lat, l.lon, l.note]));
+  const csv = rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'CrimeStoppers-CAD-Incidents.csv';
+  a.click();
+});
+
+// Frequency Table & Scanner Loop
+const freqTableBody = document.getElementById('freqTableBody');
+function selectChannel(idx) {
+  currentIdx = idx % CHANNELS.length;
+  const ch = CHANNELS[currentIdx];
+  document.getElementById('lcdFreq').textContent = ch.freq + ' MHz';
+  document.getElementById('lcdService').textContent = ch.service;
+  document.getElementById('lcdBand').textContent = 'BAND: ' + ch.band;
+  document.getElementById('lcdMode').textContent = 'MODE: ' + ch.mode;
+  document.getElementById('lcdTone').textContent = 'TONE: ' + ch.tone;
+  document.getElementById('lcdRssi').textContent = 'RSSI: ' + (-54 - Math.floor(Math.random() * 30)) + ' dBm';
+  document.querySelectorAll('.freq-row').forEach((r, i) => r.classList.toggle('active', i === currentIdx));
+}
+
+CHANNELS.forEach((ch, idx) => {
+  const tr = document.createElement('tr');
+  tr.className = 'freq-row' + (idx === 0 ? ' active' : '');
+  tr.innerHTML = `<td>${ch.band}</td><td style="color:#38bdf8;font-weight:700">${ch.freq} MHz</td><td>${ch.mode}</td><td style="color:#facc15">${ch.tone}</td><td>${ch.service}</td>`;
+  tr.addEventListener('click', () => {
+    scanning = false;
+    document.getElementById('toggleScanBtn').textContent = '▶ Resume Scan';
+    selectChannel(idx);
+  });
+  freqTableBody.appendChild(tr);
+});
+
+document.getElementById('toggleScanBtn').addEventListener('click', (e) => {
+  scanning = !scanning;
+  e.target.textContent = scanning ? '⏸ Hold Channel' : '▶ Resume Scan';
+});
+document.getElementById('nextChBtn').addEventListener('click', () => selectChannel(currentIdx + 1));
+setInterval(() => { if (scanning) selectChannel(currentIdx + 1); }, 2600);
+
+// Waterfall Canvas
+const canvas = document.getElementById('waterfallCanvas');
+const ctx = canvas.getContext('2d');
+let phase = 0;
+function drawSpectrum() {
+  phase += 0.08;
+  ctx.fillStyle = 'rgba(2, 5, 12, 0.28)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.beginPath();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1.8;
+  const peakX = ((currentIdx + 1) / (CHANNELS.length + 1)) * canvas.width;
+  for (let x = 0; x < canvas.width; x += 3) {
+    const dist = Math.abs(x - peakX);
+    const carrier = Math.max(0, 48 - dist * 1.3) * (0.75 + 0.25 * Math.sin(phase * 3));
+    const noise = Math.sin(x * 0.15 + phase) * 5 + Math.random() * 8;
+    const y = canvas.height - 12 - noise - carrier;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  requestAnimationFrame(drawSpectrum);
+}
+drawSpectrum();
+</script>
+</body>
+</html>

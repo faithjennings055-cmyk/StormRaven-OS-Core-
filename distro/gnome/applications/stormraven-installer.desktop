@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install StormRaven OS
+GenericName=System Installer
+Comment=Install StormRaven OS to disk
+Exec=xterm -bg "#050811" -fg "#e2e8f0" -fa "JetBrains Mono" -fs 11 -T "StormRaven Installer" -e bash -lc "command -v stormraven-installer >/dev/null 2>&1 && exec sudo stormraven-installer; echo 'Installer not present (live session only).'; exec bash"
+Icon=system-software-install
+Terminal=false
+Categories=System;StormRaven;
+Keywords=install;stormraven;disk;

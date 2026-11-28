@@ -1,0 +1,55 @@
+# StormRaven OS - Ymir Edition GNOME defaults
+[org.gnome.desktop.interface]
+gtk-theme='StormRaven-Ymir'
+color-scheme='prefer-dark'
+icon-theme='Yaru'
+cursor-theme='Yaru'
+clock-format='24h'
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 11'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/stormraven/ymir-void.png'
+picture-uri-dark='file:///usr/share/backgrounds/stormraven/ymir-void.png'
+picture-options='zoom'
+primary-color='#050811'
+secondary-color='#0b1220'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/stormraven/ymir-void.png'
+primary-color='#050811'
+
+[org.gnome.shell]
+favorite-apps=['stormraven-odin.desktop','org.gnome.Terminal.desktop','org.gnome.Nautilus.desktop','org.gnome.TextEditor.desktop','org.gnome.Software.desktop','stormraven-freya.desktop','stormraven-hud.desktop','org.gnome.Settings.desktop']
+enabled-extensions=['ubuntu-dock@ubuntu.com']
+command-history=['odin telemetry','stormraven status','freya']
+
+[org.gnome.shell.extensions.dash-to-dock]
+# Ubuntu ships the fork as ubuntu-dock@ubuntu.com; keys below match ubuntu-dock
+dock-position='LEFT'
+extend-height=false
+dock-fixed=true
+autohide=false
+intellihide=false
+icon-size=40
+show-mounts=true
+show-trash=true
+transparency-mode='FIXED'
+background-opacity=0.78
+running-indicator-style='DOTS'
+
+[org.gnome.desktop.wm.preferences]
+button-layout='appmenu:none'
+titlebar-font='Inter Bold 11'
+
+[org.gnome.mutter]
+center-new-windows=true
+edge-tiling=true
+
+[org.gnome.Nautilus]
+default-folder-viewer='list-view'
+
+[org.gnome.TextEditor]
+show-line-numbers=true
+highlight-current-line=true
