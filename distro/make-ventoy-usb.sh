@@ -12,10 +12,10 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh
+#   cd /tmp && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh
 #
 # Or pass your USB device or --verify-mode explicitly:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh --verify-mode
+#   cd /tmp && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh --verify-mode
 # =============================================================================
 set -euo pipefail
 
