@@ -52,24 +52,30 @@ if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   exit 0
 fi
 
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+# Three sources, kept separate so they cannot drift into one another:
+#   SCRIPT_URL  - this script, from the rolling verified tag
+#   RELEASE_URL - our own builds (ISOs, Win11 zip, .deb)
+#   VENTOY_URL  - upstream Ventoy, which we do not host
+SCRIPT_URL="${STORMRAVEN_SCRIPT_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current}"
+RELEASE_URL="${STORMRAVEN_RELEASE_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
+VENTOY_URL="${STORMRAVEN_VENTOY_BASE:-https://github.com/ventoy/Ventoy/releases/download/v${VENTOY_VER}}"
 VENTOY_VER="1.1.18"
 VENTOY_TAR="ventoy-${VENTOY_VER}-linux.tar.gz"
 VENTOY_SHA="d86ff9de63d94c8b8f1f6b14d23c55af4b88e8207bf2893890892a6a97b1ad54"
-VENTOY_URL_PRIMARY="${CLOUD_URL}/iso/${VENTOY_TAR}"
+VENTOY_URL_PRIMARY="${VENTOY_URL}/${VENTOY_TAR}"
 VENTOY_URL_FALLBACK="https://github.com/ventoy/Ventoy/releases/download/v${VENTOY_VER}/${VENTOY_TAR}"
 
-SR_ISO_NAME="StormRavenOS-Infinity-Protocol-v3.9.0-amd64.iso"
-SR_ISO_URL="${CLOUD_URL}/iso/${SR_ISO_NAME}"
+SR_ISO_NAME="${SR_ISO_NAME:-StormRavenOS-Ubuntu-26.04-amd64.iso}"
+SR_ISO_URL="${RELEASE_URL}/${SR_ISO_NAME}"
 SR_ISO_SHA_URL="${SR_ISO_URL}.sha256"
 
 WIN11_ZIP_NAME="StormRavenOS-Win11-Full-v3.9.0-x64.zip"
-WIN11_ZIP_URL="${CLOUD_URL}/iso/${WIN11_ZIP_NAME}"
+WIN11_ZIP_URL="${RELEASE_URL}/${WIN11_ZIP_NAME}"
 WIN11_ZIP_SHA_URL="${WIN11_ZIP_URL}.sha256"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "ERROR: Please run with sudo:"
-  echo "  curl -fsSLO ${CLOUD_URL}/make-ventoy-usb.sh && curl -fsSLO ${CLOUD_URL}/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh"
+  echo "  curl -fsSLO ${SCRIPT_URL}/make-ventoy-usb.sh && curl -fsSLO ${SCRIPT_URL}/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh"
   exit 1
 fi
 
@@ -324,7 +330,7 @@ if [ -z "${TARGET_DEV}" ]; then
     echo ""
     echo "ERROR: No removable USB flash drive was auto-detected."
     echo "Plug in your USB stick and re-run, or pass the device explicitly:"
-    echo "  curl -fsSLO ${CLOUD_URL}/make-ventoy-usb.sh && curl -fsSLO ${CLOUD_URL}/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh /dev/sdX"
+    echo "  curl -fsSLO ${SCRIPT_URL}/make-ventoy-usb.sh && curl -fsSLO ${SCRIPT_URL}/make-ventoy-usb.sh.sha256 && sha256sum -c make-ventoy-usb.sh.sha256 && sudo bash make-ventoy-usb.sh /dev/sdX"
     exit 1
   elif [ "${#USB_CANDIDATES[@]}" -eq 1 ]; then
     TARGET_DEV="${USB_CANDIDATES[0]}"
