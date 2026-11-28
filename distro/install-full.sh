@@ -24,7 +24,7 @@
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+CLOUD_URL="${STORMRAVEN_SCRIPT_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro}"
 VERSION="3.9.0"
 
 if [ "$(id -u)" -ne 0 ]; then
