@@ -1,0 +1,104 @@
+name: Assemble split release asset
+
+# Why: files uploaded from an agent sandbox cap out around 100 MB because of the
+# egress proxy, so large ISOs arrive as numbered .partNN chunks. This stitches
+# the chunks back into one file, verifies it, and replaces the parts with the
+# single asset. Everything stays on GitHub.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the parts'
+        required: true
+        default: 'v3.9.0-artifacts'
+      part_prefix:
+        description: 'Part filename prefix (the .partNN suffixes follow)'
+        required: true
+        default: 'StormRavenOS-Tiny-32bit-UEFI.iso'
+      output_name:
+        description: 'Filename for the assembled asset'
+        required: true
+        default: 'StormRavenOS-Tiny-32bit-UEFI.iso'
+      expected_sha256:
+        description: 'Expected SHA-256 (blank records whatever is assembled)'
+        required: false
+        default: ''
+      expect_iso:
+        description: 'Require the ISO9660 magic check'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    name: Stitch parts into one asset
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          PREFIX: ${{ github.event.inputs.part_prefix }}
+        run: |
+          set -euo pipefail
+          mkdir -p parts
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets[].name' | grep -E "^${PREFIX}\.part[0-9]+$" | sort > parts/list.txt
+          COUNT=$(wc -l < parts/list.txt)
+          echo "found $COUNT parts"
+          if [ "$COUNT" -eq 0 ]; then echo "::error::No parts matching ${PREFIX}.partNN"; exit 1; fi
+          # Fail loudly on a gap, otherwise we would happily build a corrupt file.
+          EXPECTED_SEQ=$(seq -f "${PREFIX}.part%02g" 0 $((COUNT-1)))
+          if [ "$(cat parts/list.txt)" != "$EXPECTED_SEQ" ]; then
+            echo "::error::Part sequence is not contiguous"; echo "have:"; cat parts/list.txt; exit 1
+          fi
+          while read -r name; do
+            gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$name" --dir parts
+          done < parts/list.txt
+          ls -l parts/ | head -n 20
+
+      - name: Stitch and verify
+        env:
+          EXPECTED: ${{ github.event.inputs.expected_sha256 }}
+          OUT: ${{ github.event.inputs.output_name }}
+          EXPECT_ISO: ${{ github.event.inputs.expect_iso }}
+        run: |
+          set -euo pipefail
+          : > "$OUT"
+          while read -r name; do cat "parts/$name" >> "$OUT"; done < parts/list.txt
+          SIZE=$(stat -c%s "$OUT")
+          echo "assembled size: $SIZE bytes"
+          if [ "$SIZE" -gt 2147483648 ]; then
+            echo "::error::$SIZE bytes exceeds GitHub's 2 GiB per-asset cap"; exit 1
+          fi
+          if [ "$EXPECT_ISO" = "true" ]; then
+            grep -q -a "CD001" "$OUT" || { echo "::error::No ISO9660 magic in assembled file"; exit 1; }
+            echo "ISO9660 structure present"
+          fi
+          ACTUAL=$(sha256sum "$OUT" | cut -d' ' -f1)
+          echo "sha256: $ACTUAL"
+          if [ -n "$EXPECTED" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::Checksum mismatch. Expected $EXPECTED"; exit 1
+          fi
+          echo "$ACTUAL  $OUT" > "$OUT.sha256"
+          echo "SHA=$ACTUAL" >> "$GITHUB_ENV"
+
+      - name: Publish and remove parts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          OUT: ${{ github.event.inputs.output_name }}
+          PREFIX: ${{ github.event.inputs.part_prefix }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "$OUT" "$OUT.sha256" --repo "${{ github.repository }}" --clobber
+          while read -r name; do
+            gh release delete-asset "$TAG" "$name" --repo "${{ github.repository }}" --yes
+          done < parts/list.txt
+          echo "### Assembled $OUT" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256: \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets[] | "\(.name)  \(.size)"'
