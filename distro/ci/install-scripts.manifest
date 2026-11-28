@@ -1,0 +1,29 @@
+# Install scripts published to the rolling `scripts` release.
+#
+# Format:  <published-name>  <repo path>
+# One script per line. Blank lines and # comments ignored.
+#
+# Published names are permanent contract: every copy-paste command in the
+# shipped pages, script headers, and docs points at
+#   https://github.com/<owner>/<repo>/releases/download/scripts/<published-name>
+# so a name must never be reused for a different script.
+#
+# Two sources mapping to one name is a hard error in the sync job, because the
+# second upload would silently overwrite the first.
+
+install-mobile.sh          distro/scripts/install-mobile.sh
+install-ubuntu-mobile.sh   distro/mobile/install-ubuntu-mobile.sh
+flash-usb.sh               distro/flash-usb.sh
+upgrade-void.sh            distro/upgrade-void.sh
+upgrade-live.sh            distro/upgrade-live.sh
+install-full.sh            distro/install-full.sh
+install-chromebook.sh      distro/install-chromebook.sh
+make-ventoy-usb.sh         distro/make-ventoy-usb.sh
+make-win11-usb.sh          distro/make-win11-usb.sh
+make-win10-surface-usb.sh  distro/make-win10-surface-usb.sh
+make-surface3-usb.sh       distro/make-surface3-usb.sh
+make-linux-sd-surface3.ps1 distro/make-linux-sd-surface3.ps1
+Make-Surface3-USB.ps1      distro/Make-Surface3-USB.ps1
+install-win11.sh           distro/live-build/config/includes.chroot/usr/local/bin/install-win11.sh
+setup-ssh.sh               distro/scripts/setup-ssh.sh
+setup-all.sh               distro/scripts/setup-all.sh
