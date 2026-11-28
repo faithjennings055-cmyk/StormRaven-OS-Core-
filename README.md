@@ -6,7 +6,7 @@
 
 ## ⬇️ Download
 
-**Everything is on one page: https://echo-at-faith-s-workspace-2.skydive.app/download**
+**Everything is on one page: https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/**
 
 There are exactly three choices. Pick the one that matches your computer.
 
