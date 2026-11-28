@@ -41,7 +41,7 @@ permissions:
 # the rolling tag, and a loser can promote older assets over newer ones.
 concurrency:
   group: publish-scripts-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   publish:
@@ -118,7 +118,33 @@ jobs:
             --title "Install scripts ${TAG#scripts-}" \
             --notes "Install scripts and verified sidecars pinned to commit ${TAG#scripts-}. This tag is immutable: it is created once and never overwritten, so a copy-paste command that points here cannot be served stale bytes." \
             --latest=false
-          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
+
+          # Upload with backoff. A 403 here is the installation rate limit, not a
+          # permanent error, and a 422 is the intermittent clobber failure; both
+          # clear on retry. Without this the run leaves a HALF-populated tag
+          # behind, which is worse than no tag at all: it looks published.
+          ok=0
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber; then
+              ok=1; break
+            fi
+            echo "upload attempt $attempt failed, backing off $((attempt*30))s"
+            sleep $((attempt*30))
+          done
+
+          if [ "$ok" -ne 1 ]; then
+            # Never leave a partial tag: an audit-trail tag that silently holds
+            # only half the scripts is a lie about what shipped on that commit.
+            echo "::error::upload failed after retries; deleting the partial release $TAG"
+            gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag || true
+            exit 1
+          fi
+
+          # Prove the tag is complete before anything promotes it.
+          want=$(ls out | wc -l)
+          have=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets|length')
+          echo "assets: expected $want, present $have"
+          [ "$want" = "$have" ] || { echo "::error::$TAG has $have of $want assets"; exit 1; }
 
       - name: Read every asset back and verify
         if: steps.exists.outputs.published == 'false'
@@ -182,7 +208,8 @@ jobs:
           else
             gh release create "$ROLLING" --repo "${{ github.repository }}" \
               --title "Install scripts (rolling, currently ${SHA_TAG#scripts-})" \
-              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}."
+              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}." \
+              --latest=false
           fi
 
           # --clobber gives each asset a fresh object id, so a reader can never
