@@ -1,0 +1,73 @@
+name: Export all builds
+
+# Every build from every agent's computer, collected into one release, in one
+# run. The manifest lists where each artifact currently lives; this downloads
+# them, splits anything over GitHub's 2 GiB asset cap, hashes everything, and
+# verifies the published files by reading them back.
+#
+# Runs on a runner, not in an agent sandbox, because the sandbox egress proxy
+# caps upload size and a runner does not. The sandbox is also where the proxy
+# truncates large downloads.
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: 'Manifest path in the repo'
+        required: true
+        default: 'distro/ci/builds.manifest'
+      tag:
+        description: 'Release tag to publish into'
+        required: true
+        default: 'builds-latest'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: export-all-builds
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Collect, verify, publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Export every build in the manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          chmod +x distro/ci/export-all-builds.sh
+          distro/ci/export-all-builds.sh \
+            --manifest "${{ github.event.inputs.manifest }}" \
+            --tag "${{ github.event.inputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --stage "$RUNNER_TEMP/stage"
+
+      - name: Summarise what shipped
+        if: always()
+        run: |
+          {
+            echo "### Build export"
+            echo ""
+            if [ -f "$RUNNER_TEMP/stage/BUILDS-MANIFEST.txt" ]; then
+              echo '```'
+              cat "$RUNNER_TEMP/stage/BUILDS-MANIFEST.txt"
+              echo '```'
+            else
+              echo "No manifest produced; the export stopped before staging."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the export for 30 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-export-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage
+          retention-days: 30
+          if-no-files-found: warn
