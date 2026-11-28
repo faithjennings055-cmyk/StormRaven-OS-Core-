@@ -583,8 +583,8 @@
         </p>
         <div class="cta-row">
           <a href="https://echo-at-faith-s-workspace-2.skydive.app/beta" class="btn btn-primary">⚡ Join 1,000-Slot Worldwide Beta</a>
-          <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu" class="btn btn-secondary">💿 Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
-          <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/win11" class="btn btn-secondary">🪟 Windows 11 25H2 Ymir ISO (6.8 GB)</a>
+          <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso" class="btn btn-secondary">💿 Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
+          <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts" class="btn btn-secondary">🪟 Windows 11 25H2 Ymir ISO (6.8 GB)</a>
           <a href="/?os=win11" class="btn btn-secondary">✦ Open 3-Panel Ymir Glass HUD</a>
         </div>
         <div style="font-size:12px;color:var(--text-muted)">
@@ -619,7 +619,7 @@
         <div style="background:#020611;border:1px solid rgba(56,189,248,0.22);border-radius:10px;padding:12px;font-size:12px;color:#cbd5e1">
           <div style="color:var(--cyan-bright);font-weight:700;margin-bottom:4px">✦ Zero-Trust Checksum-Verified Ymir Upgrade (`sha256sum -c` Gated):</div>
           <div class="code-strip" style="margin-top:6px">
-            <code id="heroCmd">curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-void.sh &amp;&amp; curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-void.sh.sha256 &amp;&amp; sha256sum -c upgrade-void.sh.sha256 &amp;&amp; sudo bash upgrade-void.sh</code>
+            <code id="heroCmd">curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-void.sh &amp;&amp; curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-void.sh.sha256 &amp;&amp; sha256sum -c upgrade-void.sh.sha256 &amp;&amp; sudo bash upgrade-void.sh</code>
             <button class="copy-btn" onclick="copyText('heroCmd', this)">Copy</button>
           </div>
         </div>
@@ -654,8 +654,8 @@
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Verified Sidecar SHA-256 Checksum:</div>
             <div class="sha-box">acfe854c42e8e50c4ff50edbf69fd97bb875e1c0264f636da04f112b7c24496b</div>
             <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
-              <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu" class="btn btn-primary">⬇ Download Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
-              <a href="https://echo-at-faith-s-workspace-2.skydive.app/downloads/StormRavenOS-ubuntu-24.04-amd64.iso.sha256" class="btn btn-secondary">📄 .sha256 Sidecar</a>
+              <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso" class="btn btn-primary">⬇ Download Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
+              <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.sha256" class="btn btn-secondary">📄 .sha256 Sidecar</a>
             </div>
           </div>
         </div>
@@ -681,8 +681,8 @@
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Verified Sidecar SHA-256 Checksum:</div>
             <div class="sha-box">4b3d34edd30948e858662a410ee7815f66e1ffdc4ee1d72cbed8f9c3a1ce509b</div>
             <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
-              <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/win11" class="btn btn-primary">⬇ Download Windows 11 Ymir ISO (6.8 GB)</a>
-              <a href="https://echo-at-faith-s-workspace-2.skydive.app/downloads/StormRavenOS-Win11-Ymir-v3.9.0-amd64.iso.sha256" class="btn btn-secondary">📄 .sha256 Sidecar</a>
+              <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts" class="btn btn-primary">⬇ Download Windows 11 Ymir ISO (6.8 GB)</a>
+              <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.sha256" class="btn btn-secondary">📄 .sha256 Sidecar</a>
             </div>
           </div>
         </div>
@@ -713,7 +713,7 @@
             <p style="margin-top:6px">Downloads <code>flash-usb.sh</code>, verifies its SHA-256 sidecar before execution, validates the 1.7 GB ISO hash, and writes your bootable USB stick.</p>
           </div>
           <div class="code-strip">
-            <code id="cmdFlashUsb">curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh &amp;&amp; curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 &amp;&amp; sha256sum -c flash-usb.sh.sha256 &amp;&amp; sudo bash flash-usb.sh</code>
+            <code id="cmdFlashUsb">curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh &amp;&amp; curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh.sha256 &amp;&amp; sha256sum -c flash-usb.sh.sha256 &amp;&amp; sudo bash flash-usb.sh</code>
             <button class="copy-btn" onclick="copyText('cmdFlashUsb', this)">Copy</button>
           </div>
         </div>
@@ -724,7 +724,7 @@
             <p style="margin-top:6px">Downloads <code>install-win11.ps1</code> and its expected SHA-256 hash, enforces <code>Get-FileHash -Algorithm SHA256</code> verification, and deploys <code>StormRaven.Kernel.exe</code> only on match.</p>
           </div>
           <div class="code-strip">
-            <code id="cmdWin11Ps1">Invoke-WebRequest -Uri https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.ps1 -OutFile install-win11.ps1; $exp=(Invoke-RestMethod https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.ps1.sha256).Split()[0]; if((Get-FileHash install-win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\install-win11.ps1 }</code>
+            <code id="cmdWin11Ps1">Invoke-WebRequest -Uri https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1 -OutFile install-win11.ps1; $exp=(Invoke-RestMethod https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1.sha256).Split()[0]; if((Get-FileHash install-win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\install-win11.ps1 }</code>
             <button class="copy-btn" onclick="copyText('cmdWin11Ps1', this)">Copy</button>
           </div>
         </div>
@@ -732,8 +732,8 @@
 
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
         <a href="https://echo-at-faith-s-workspace-2.skydive.app/beta" class="btn btn-primary">🛡 Worldwide 1,000-Slot Beta Portal</a>
-        <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu" class="btn btn-secondary">⬇ Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
-        <a href="https://echo-at-faith-s-workspace-2.skydive.app/file/win11" class="btn btn-secondary">⬇ Windows 11 25H2 Ymir ISO (6.8 GB)</a>
+        <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso" class="btn btn-secondary">⬇ Ubuntu 26.04 Ymir ISO (1.7 GB)</a>
+        <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts" class="btn btn-secondary">⬇ Windows 11 25H2 Ymir ISO (6.8 GB)</a>
         <a href="/iso/stormraven-os_3.9.0_amd64.deb" class="btn btn-secondary">⬇ Debian/Ubuntu Package (.deb)</a>
         <a href="/iso/stormraven-os_3.9.0_amd64.snap" class="btn btn-secondary">⬇ Ubuntu Snap Package (.snap)</a>
         <a href="/StormRaven_OS_Federal_Technical_Dossier.pdf" target="_blank" class="btn btn-secondary">📄 Federal &amp; Institutional Dossier (PDF)</a>
