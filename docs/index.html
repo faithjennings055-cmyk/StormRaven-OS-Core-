@@ -50,12 +50,13 @@
     <p class="blurb">The full desktop OS. Boots live from USB. Ubuntu GNOME with the
       StormRaven theme, plus VPN, virtual machines, forensic tools and terminal.</p>
     <p class="best">Best for: laptops and desktops with 4GB+ RAM</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso">Download 1.7 GB</a>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.part00">Download (5 parts)</a>
     <details>
-      <summary>Check the download before flashing</summary>
-      <p class="hint">One file, no rejoining. Verify it first:</p>
-      <pre>sha256sum StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
-      <p class="hint">Compare against the .sha256 file on the release page.</p>
+      <summary>This build is split into parts — how to rejoin</summary>
+      <p class="hint">Download all five parts into one folder, then:</p>
+      <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part* &gt; StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
+      <p class="label">Then check it</p>
+      <pre>sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
     </details>
   </section>
 
@@ -67,20 +68,13 @@
     <p class="best">Best for: PCs that need Windows, or dual-boot setups</p>
     <p class="warn">Flash this one with Rufus or balenaEtcher only. Do not use dd or copy it
       onto the stick: this file has no partition table of its own, so a raw copy will not boot.</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/join-StormRavenOS-Win11-Ymir-Edition.iso.sh">Join script</a>
-    <p class="hint">7.25 GB, so it ships as four parts. Download all four parts, the join script
-      and the .sha256 file into one folder, then run the script. It stitches the parts together
-      and checks the result.</p>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/join-StormRavenOS-Win11-Ymir-Edition.iso.sh">Download the join script</a>
     <details>
-      <summary>The four parts, or join them by hand</summary>
-      <p class="label">Parts</p>
-      <pre>https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part00
-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part01
-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part02
-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part03</pre>
-      <p class="label">By hand</p>
-      <pre>cat StormRavenOS-Win11-Ymir-Edition.iso.part* &gt; StormRavenOS-Win11-Ymir-Edition.iso
-sha256sum -c StormRavenOS-Win11-Ymir-Edition.iso.sha256</pre>
+      <summary>This build is 7.25 GB in 4 parts — how to rejoin</summary>
+      <p class="hint">Download all four parts plus the join script into one folder, then:</p>
+      <pre>bash join-StormRavenOS-Win11-Ymir-Edition.iso.sh</pre>
+      <p class="hint">That joins the parts and checks the result against its SHA-256 for you.
+        Expected: <code class="sha">339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a</code></p>
     </details>
   </section>
 
@@ -90,15 +84,14 @@ sha256sum -c StormRavenOS-Win11-Ymir-Edition.iso.sha256</pre>
     <p class="blurb">The small build for old low-RAM machines and 32-bit UEFI tablets.
       Same idea, much smaller footprint. No graphical desktop, by design, to keep RAM use low.</p>
     <p class="best">Best for: older 32-bit PCs, 2GB RAM machines</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso">Download 469 MB</a>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso.part00">Download (5 parts)</a>
     <details>
-      <summary>Check the download before flashing</summary>
-      <p class="hint">One file, no rejoining. Verify it first:</p>
-      <pre>sha256sum StormRavenOS-Tiny-32bit-UEFI.iso</pre>
+      <summary>This build is split into parts — how to rejoin</summary>
+      <pre>cat StormRavenOS-Tiny-32bit-UEFI.iso.part* &gt; StormRavenOS-Tiny-32bit-UEFI.iso</pre>
+      <p class="label">Then check it</p>
+      <pre>sha256sum -c StormRavenOS-Tiny-32bit-UEFI.iso.sha256</pre>
       <p class="hint">Expected SHA-256:
         <code class="sha">b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
-      <p class="hint">There is also a smaller 74 MB hybrid build on the release page,
-        <code>StormRavenOS-Tiny-Hybrid-DualUEFI.iso</code>, for dual-boot setups.</p>
     </details>
   </section>
 
