@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win11-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win11-usb.sh.sha256 && sha256sum -c make-win11-usb.sh.sha256 && sudo bash make-win11-usb.sh --verify-mode
+#   cd /tmp && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-win11-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/make-win11-usb.sh.sha256 && sha256sum -c make-win11-usb.sh.sha256 && sudo bash make-win11-usb.sh --verify-mode
 # =============================================================================
 set -euo pipefail
 
