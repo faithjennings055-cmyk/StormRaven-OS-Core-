@@ -3,15 +3,20 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // The kernel this UI talks to is the user's own machine. If the page is served
+  // from a static host (Pages, Vercel) that origin is not a kernel, so fall back
+  // to loopback on the default Bifrost port. It never falls back to anyone
+  // else's server.
+  var LOCAL_KERNEL = 'http://127.0.0.1:8787';
   var defaultOrigin = (function () {
     if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin.indexOf('http') === 0) {
       var host = window.location.hostname || '';
       if (host.indexOf('.vercel.app') !== -1 || host.indexOf('github.io') !== -1) {
-        return 'https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app';
+        return LOCAL_KERNEL;
       }
       return window.location.origin;
     }
-    return 'https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app';
+    return LOCAL_KERNEL;
   })();
 
   var store = {
@@ -37,12 +42,9 @@
 
   function api(path, opts) {
     var primary = baseUrl();
-    var fallbacks = [
-      primary,
-      'https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app',
-      'https://stormravenoddities.com',
-      'https://sugarplum-at-faith-s-workspace.skydive.app'
-    ];
+    // Only the address the user configured. Retrying against someone else's
+    // host turns a local kernel outage into a silent dependency on a stranger.
+    var fallbacks = [primary];
     var seen = {};
     var targets = fallbacks.filter(function (u) {
       if (!u || seen[u]) return false;
