@@ -13,7 +13,7 @@
       prompts for the target serial), refuse OS/boot disks, and require typing ERASE.
 
     Tested paste-ready one-liner (Admin PowerShell):
-      cd $env:TEMP; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/write-infinity-sd.ps1; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/write-infinity-sd.ps1.sha256; if ((Get-FileHash .\write-infinity-sd.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\write-infinity-sd.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\write-infinity-sd.ps1 -VerifyMode
+      cd $env:TEMP; curl.exe -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/write-infinity-sd.ps1; curl.exe -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/write-infinity-sd.ps1.sha256; if ((Get-FileHash .\write-infinity-sd.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\write-infinity-sd.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\write-infinity-sd.ps1 -VerifyMode
 #>
 param(
     [int]$DiskNumber = -1,
