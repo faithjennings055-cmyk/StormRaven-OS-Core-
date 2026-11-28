@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh
+#   cd /tmp && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh
 # =============================================================================
 set -euo pipefail
 
@@ -49,14 +49,19 @@ if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   exit 0
 fi
 
-VERSION="3.9.0"
-ISO_FILENAME="StormRavenOS-Infinity-Protocol-v${VERSION}-amd64.iso"
-PREBUILT_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/${ISO_FILENAME}"
+VERSION="3.9.3"
+# What actually ships on the release. The old Infinity Protocol name is kept as
+# a fallback because people already have that file, but the published asset is
+# the Ubuntu build, so that is what a fresh run fetches.
+ISO_FILENAME="${ISO_FILENAME:-StormRavenOS-Ubuntu-26.04-amd64.iso}"
+LEGACY_ISO_FILENAME="StormRavenOS-Infinity-Protocol-v${VERSION}-amd64.iso"
+RELEASE_BASE="${STORMRAVEN_RELEASE_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
+PREBUILT_URL="${RELEASE_BASE}/${ISO_FILENAME}"
 PREBUILT_SHA_URL="${PREBUILT_URL}.sha256"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "ERROR: Please run with sudo:"
-  echo "  curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh"
+  echo "  curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh"
   exit 1
 fi
 
@@ -196,7 +201,7 @@ if [ -z "${TARGET_DEV}" ]; then
     echo ""
     echo "ERROR: No removable USB drive was auto-detected."
     echo "Plug in your USB drive and run again, or pass the device explicitly:"
-    echo "  curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh /dev/sdX"
+    echo "  curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh /dev/sdX"
     exit 1
   elif [ "${#USB_CANDIDATES[@]}" -eq 1 ]; then
     TARGET_DEV="${USB_CANDIDATES[0]}"
