@@ -3,13 +3,13 @@
 # StormRaven OS: Infinity Protocol v3.9.0 — Automated Genesis ISO & Package Suite
 # =============================================================================
 # Usage (run on Ubuntu Desktop):
-#   curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/genesis-v3.9.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/genesis-v3.9.sh.sha256 && sha256sum -c genesis-v3.9.sh.sha256 && sudo bash genesis-v3.9.sh
+#   curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/genesis-v3.9.sh && curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/genesis-v3.9.sh.sha256 && sha256sum -c genesis-v3.9.sh.sha256 && sudo bash genesis-v3.9.sh
 #
 # Or install as a Debian package (.deb) or Ubuntu Snap (.snap):
-#   curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/stormraven-os_3.9.0_amd64.deb
+#   curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/stormraven-os_3.9.0_amd64.deb
 #   sudo dpkg -i stormraven-os_3.9.0_amd64.deb
 #
-#   curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/stormraven-os_3.9.0_amd64.snap
+#   curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/stormraven-os_3.9.0_amd64.snap
 #   sudo snap install --dangerous --classic stormraven-os_3.9.0_amd64.snap
 # =============================================================================
 set -euo pipefail
@@ -17,7 +17,7 @@ set -euo pipefail
 VERSION="3.9.0"
 ISO_FILENAME="StormRavenOS-Infinity-Protocol-v${VERSION}-amd64.iso"
 REPO_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-.git"
-PREBUILT_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/${ISO_FILENAME}"
+PREBUILT_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/${ISO_FILENAME}"
 PREBUILT_SHA_URL="${PREBUILT_URL}.sha256"
 
 if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
@@ -61,8 +61,8 @@ if [ "${FORCE_LOCAL_BUILD:-0}" != "1" ]; then
     echo ""
     echo "==> Checking for a connected USB drive to flash directly from terminal (bypassing Startup Disk Creator)..."
     tmp_flash="$(mktemp -d /tmp/sr-flash.XXXXXX)"
-    if curl -fsSL -o "${tmp_flash}/flash-usb.sh" "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh" && \
-       curl -fsSL -o "${tmp_flash}/flash-usb.sh.sha256" "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256" && \
+    if curl -fsSL -o "${tmp_flash}/flash-usb.sh" "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh" && \
+       curl -fsSL -o "${tmp_flash}/flash-usb.sh.sha256" "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/scripts-current/flash-usb.sh.sha256" && \
        (cd "${tmp_flash}" && sha256sum -c flash-usb.sh.sha256); then
       ISO_PATH="${OUTPUT_ISO}" bash "${tmp_flash}/flash-usb.sh" || true
     fi
