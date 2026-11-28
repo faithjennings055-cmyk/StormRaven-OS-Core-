@@ -95,8 +95,8 @@ export async function GET(req: Request) {
       <h2>Connected StormRaven OS Apps &amp; Downloads</h2>
       <div class="btns">
         <a class="btn" href="/">Álfheimr Web OS Dashboard</a>
-        <a class="btn" href="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app" target="_blank" rel="noreferrer">Mobile PWA &amp; Kernel Gateway ↗</a>
-        <a class="btn secondary" href="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/StormRavenOS-Infinity-Protocol-v3.9.0-amd64.iso">Download Infinity Protocol v3.9.0 ISO ⬇</a>
+        <a class="btn" href="http://127.0.0.1:8787" target="_blank" rel="noreferrer">Mobile PWA &amp; Kernel Gateway ↗</a>
+        <a class="btn secondary" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso">Download Infinity Protocol v3.9.0 ISO ⬇</a>
         <a class="btn secondary" href="/icloud?format=json">View Raw JSON API</a>
       </div>
     </div>
