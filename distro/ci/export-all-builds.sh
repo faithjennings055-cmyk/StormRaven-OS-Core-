@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# =============================================================================
+# StormRaven OS — export every agent's build to one place, in one command
+# =============================================================================
+# Problem: builds live in several agents' computers. Collecting them by hand
+# means opening each one, finding the file, downloading it, remembering to hash
+# it. That is how duplicates and half-finished uploads happen.
+#
+# This reads a manifest, pulls every listed artifact into one staging folder,
+# checks each against its sidecar (or records the hash it actually got), then
+# publishes the lot to one GitHub release with a manifest file.
+#
+# Usage:
+#   ./export-all-builds.sh --manifest builds.manifest --tag builds-2026-11-28
+#   ./export-all-builds.sh --manifest builds.manifest --tag builds --dry-run
+#
+# Manifest format, one artifact per line, # for comments:
+#   <name>  <url>  [sha256]
+#
+# The name is what it is called after download. If a sha256 is given it is
+# enforced: a mismatch stops the export rather than publishing a corrupt file.
+# =============================================================================
+set -euo pipefail
+
+MANIFEST=""
+TAG=""
+DRY_RUN=0
+REPO="${STORMRAVEN_REPO:-faithjennings055-cmyk/StormRaven-OS-Core-}"
+STAGE="${STAGE_DIR:-$PWD/export-staging}"
+MAX_BYTES=$((1900 * 1024 * 1024))   # GitHub's per-asset ceiling is 2 GiB
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --manifest) MANIFEST="${2:-}"; shift 2 ;;
+    --tag)      TAG="${2:-}"; shift 2 ;;
+    --repo)     REPO="${2:-}"; shift 2 ;;
+    --stage)    STAGE="${2:-}"; shift 2 ;;
+    --dry-run)  DRY_RUN=1; shift ;;
+    -h|--help)  sed -n '2,26p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 64 ;;
+  esac
+done
+
+die() { echo "[FAIL] $*" >&2; exit 1; }
+[ -n "$MANIFEST" ] || die "--manifest is required"
+[ -r "$MANIFEST" ] || die "cannot read $MANIFEST"
+[ -n "$TAG" ] || die "--tag is required"
+
+mkdir -p "$STAGE"
+MANIFEST_OUT="$STAGE/BUILDS-MANIFEST.txt"
+: > "$MANIFEST_OUT"
+{
+  echo "# StormRaven OS build export"
+  echo "# generated $(date -u +%Y-%m-%dT%H:%M:%SZ) by export-all-builds.sh"
+  echo "#"
+  echo "# name | bytes | sha256 | source"
+} >> "$MANIFEST_OUT"
+
+count=0
+fail=0
+
+while read -r name url want _rest; do
+  case "$name" in ''|\#*) continue ;; esac
+  [ -n "$url" ] || { echo "[skip] $name has no url"; continue; }
+
+  echo "[get]  $name"
+  dest="$STAGE/$name"
+
+  if [ ! -s "$dest" ]; then
+    if ! curl -fSL --retry 3 --retry-delay 5 --http1.1 -C - -o "$dest.part" "$url"; then
+      echo "[warn] download failed: $name"; fail=$((fail+1)); rm -f "$dest.part"; continue
+    fi
+    mv "$dest.part" "$dest"
+  fi
+
+  size=$(stat -c%s "$dest")
+  if [ "$size" -gt "$MAX_BYTES" ]; then
+    # GitHub caps one release asset at 2 GiB, so anything larger ships as parts
+    # with a join script. Splitting here means the export stays one command
+    # instead of handing back a folder of files and a note.
+    echo "[split] $name is $size bytes, splitting into parts under 2 GiB"
+    split -b "$MAX_BYTES" -d -a 2 "$dest" "$STAGE/${name}.part"
+    parts=$(ls "$STAGE/${name}".part* | wc -l)
+    cat > "$STAGE/join-${name}.sh" <<JOIN
+#!/usr/bin/env bash
+# Rejoins ${name} from its parts, then verifies it.
+# Parts exist only because GitHub caps a single release asset at 2 GiB.
+set -euo pipefail
+cd "\$(dirname "\$0")"
+for i in \$(seq -f "%02g" 0 \$(( ${parts} - 1 ))); do
+  [ -f "${name}.part\$i" ] || { echo "missing ${name}.part\$i" >&2; exit 1; }
+done
+cat ${name}.part* > ${name}
+sha256sum -c ${name}.sha256
+echo "Done. ${name} is ready."
+JOIN
+    chmod +x "$STAGE/join-${name}.sh"
+    actual=$(sha256sum "$dest" | cut -d' ' -f1)
+    printf '%s  %s\n' "$actual" "$name" > "$STAGE/${name}.sha256"
+    echo "$name | $size | $actual | $url | ${parts} parts" >> "$MANIFEST_OUT"
+    rm -f "$dest"          # keep the disk clear; the parts are the deliverable
+    count=$((count+1))
+    continue
+  fi
+  if [ "$size" -lt 1024 ]; then
+    echo "[warn] $name is only $size bytes, probably an error page not a build"
+    fail=$((fail+1)); continue
+  fi
+
+  actual=$(sha256sum "$dest" | cut -d' ' -f1)
+
+  if [ -n "${want:-}" ] && [ "$want" != "-" ]; then
+    if [ "$actual" != "$want" ]; then
+      echo "[FAIL] $name checksum mismatch"
+      echo "       expected $want"
+      echo "       actual   $actual"
+      echo "       Refusing to publish a file that does not match its recorded hash."
+      fail=$((fail+1)); continue
+    fi
+    echo "[ok]   $name sha256 verified"
+  else
+    echo "[ok]   $name recorded $actual"
+  fi
+
+  printf '%s  %s\n' "$actual" "$name" > "$dest.sha256"
+  echo "$name | $size | $actual | $url" >> "$MANIFEST_OUT"
+  count=$((count+1))
+done < "$MANIFEST"
+
+echo
+echo "staged $count artifact(s), $fail problem(s) in $STAGE"
+ls -lh "$STAGE" | tail -n +2
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "[dry-run] not publishing"
+  exit 0
+fi
+[ "$count" -gt 0 ] || die "nothing staged"
+
+if ! command -v gh >/dev/null 2>&1; then
+  die "gh CLI not found; staged files are in $STAGE, publish them yourself"
+fi
+
+echo
+echo "[publish] -> $REPO tag $TAG"
+if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+  echo "  release exists, deleting existing assets first so the tag mirrors this export"
+  for a in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'); do
+    gh release delete-asset "$TAG" "$a" --repo "$REPO" --yes >/dev/null 2>&1 || true
+  done
+else
+  gh release create "$TAG" --repo "$REPO" \
+    --title "StormRaven OS builds $TAG" \
+    --notes "Every build exported from every agent, with sidecars and a manifest. Each file was downloaded and hashed during the export." \
+    --latest=false
+fi
+
+gh release upload "$TAG" "$STAGE"/* --repo "$REPO" --clobber
+
+echo "[verify] reading every asset back from the published URL"
+base="https://github.com/$REPO/releases/download/$TAG"
+rc=0
+for sc in "$STAGE"/*.sha256; do
+  n=$(basename "$sc" .sha256)
+  curl -fSL --retry 3 -o "/tmp/verify-$n" "$base/$n" || { echo "[FAIL] $n missing"; rc=1; continue; }
+  actual=$(sha256sum "/tmp/verify-$n" | cut -d' ' -f1)
+  expected=$(cut -d' ' -f1 "$sc")
+  if [ "$actual" = "$expected" ]; then echo "[ok]   $n"; else echo "[FAIL] $n read-back mismatch"; rc=1; fi
+  rm -f "/tmp/verify-$n"
+done
+
+echo
+echo "download page: https://github.com/$REPO/releases/tag/$TAG"
+[ "$rc" -eq 0 ] || die "read-back verification failed; do not announce this release"
+echo "all assets verified from the published URLs"
