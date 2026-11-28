@@ -30,7 +30,11 @@ BANNER
 echo -e "${RESET}"
 
 GATEWAY_PORT="${STORMRAVEN_GATEWAY_PORT:-8787}"
-CLOUD_GATEWAY="${STORMRAVEN_CLOUD_GATEWAY:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+# Two different addresses, deliberately kept apart:
+#   SCRIPT_BASE  - where this script downloads itself from (this repo)
+#   CLOUD_GATEWAY - the user's own StormRaven machine (never a shared host)
+SCRIPT_BASE="${STORMRAVEN_SCRIPT_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts}"
+CLOUD_GATEWAY="${STORMRAVEN_CLOUD_GATEWAY:-http://127.0.0.1:8787}"
 
 # ------------------------------------------------------------------------------
 # 1. Detect Termux on Android vs Native Ubuntu / Proot Ubuntu
@@ -353,14 +357,18 @@ cat > /usr/local/bin/stormraven << 'EOF'
 set -euo pipefail
 
 GATEWAY_URL="${STORMRAVEN_GATEWAY_URL:-http://127.0.0.1:8787}"
-CLOUD_URL="${STORMRAVEN_CLOUD_GATEWAY:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+CLOUD_URL="${STORMRAVEN_CLOUD_GATEWAY:-}"
 CMD="${1:-status}"
 
 probe_gateway() {
   if curl -fsS -m 2 "${GATEWAY_URL}/health" >/dev/null 2>&1; then
     echo "${GATEWAY_URL}"
-  else
+  elif [ -n "${CLOUD_URL}" ]; then
     echo "${CLOUD_URL}"
+  else
+    echo "ERROR: no kernel responded at ${GATEWAY_URL} and STORMRAVEN_CLOUD_GATEWAY is not set." >&2
+    echo "       Start the kernel, or point STORMRAVEN_GATEWAY_URL at the machine running it." >&2
+    return 1
   fi
 }
 
