@@ -16,7 +16,7 @@
 # =============================================================================
 set -euo pipefail
 
-BASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+RELEASE_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
 MODE="${1:-both}"
 
 if [ "${MODE}" = "--verify-mode" ] || [ "${MODE}" = "verify-mode" ]; then
@@ -135,7 +135,7 @@ stage_usb_image() {
 
   echo "==> [2/3] Downloading & verifying $ISO_NAME in $OUT_DIR ..."
   cd "$OUT_DIR"
-  curl -fsSL -o "$ISO_NAME.sha256" "$BASE_URL/iso/$ISO_NAME.sha256"
+  curl -fsSL -o "$ISO_NAME.sha256" "$RELEASE_URL/$ISO_NAME.sha256"
   EXPECTED_SHA="$(awk '{print $1}' "$ISO_NAME.sha256")"
 
   NEED_DL=1
@@ -148,7 +148,7 @@ stage_usb_image() {
   fi
 
   if [ "$NEED_DL" -eq 1 ]; then
-    curl -fL --retry 3 -o "$ISO_NAME" "$BASE_URL/iso/$ISO_NAME"
+    curl -fL --retry 3 -o "$ISO_NAME" "$RELEASE_URL/$ISO_NAME"
   fi
   sha256sum -c "$ISO_NAME.sha256"
   cp -f "$ISO_NAME" "$BIN_NAME" 2>/dev/null || true
@@ -182,8 +182,8 @@ install_on_chromebook() {
 
   echo "==> [1/3] Downloading & verifying stormraven-os_3.9.0_amd64.deb..."
   cd /tmp
-  curl -fsSL "$BASE_URL/iso/stormraven-os_3.9.0_amd64.deb" -o stormraven-os.deb
-  curl -fsSL "$BASE_URL/iso/stormraven-os_3.9.0_amd64.deb.sha256" -o stormraven-os.deb.sha256
+  curl -fsSL "$RELEASE_URL/stormraven-os_3.9.0_amd64.deb" -o stormraven-os.deb
+  curl -fsSL "$RELEASE_URL/stormraven-os_3.9.0_amd64.deb.sha256" -o stormraven-os.deb.sha256
   sed -i 's|stormraven-os_3.9.0_amd64.deb|stormraven-os.deb|g' stormraven-os.deb.sha256
   sha256sum -c stormraven-os.deb.sha256
 
@@ -195,7 +195,9 @@ install_on_chromebook() {
   # Write pure-Bash StormRaven CLI (`stormraven` & `freya`) that works even when python3 is absent
   cat > "$BIN_DEST/stormraven" <<'SRCLI'
 #!/usr/bin/env bash
-BASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+# The kernel this CLI talks to is the machine it runs on. Override with
+# STORMRAVEN_GATEWAY_URL if the kernel is on another host on your network.
+BASE_URL="${STORMRAVEN_GATEWAY_URL:-http://127.0.0.1:8787}"
 CMD="${1:-status}"
 shift 2>/dev/null || true
 case "$CMD" in
