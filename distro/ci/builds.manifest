@@ -1,0 +1,14 @@
+# StormRaven OS — every build, every agent, one list
+#
+# Format: <name> <url> [sha256]
+# Leave sha256 as - to record whatever is downloaded.
+# A sha256 that does not match stops the export.
+
+# --- Echo: Ubuntu, Windows, Tiny ---
+StormRavenOS-Ubuntu-26.04-amd64.iso   https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu  -
+StormRavenOS-Win11-Ymir-Edition.iso   https://echo-at-faith-s-workspace-2.skydive.app/file/win11   -
+StormRavenOS-Tiny-32bit-UEFI.iso      https://echo-at-faith-s-workspace-2.skydive.app/file/tiny    -
+
+# --- Mobile, already on GitHub ---
+StormRavenOS.apk  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.apk  -
+StormRavenOS.ipa  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.ipa  -
