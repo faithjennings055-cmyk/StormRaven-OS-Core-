@@ -50,13 +50,12 @@
     <p class="blurb">The full desktop OS. Boots live from USB. Ubuntu GNOME with the
       StormRaven theme, plus VPN, virtual machines, forensic tools and terminal.</p>
     <p class="best">Best for: laptops and desktops with 4GB+ RAM</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.part00">Download (5 parts)</a>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso">Download 1.7 GB</a>
     <details>
-      <summary>This build is split into parts — how to rejoin</summary>
-      <p class="hint">Download all five parts into one folder, then:</p>
-      <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part* &gt; StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
-      <p class="label">Then check it</p>
-      <pre>sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
+      <summary>Check the download before flashing</summary>
+      <p class="hint">One file, nothing to rejoin. Verify it first:</p>
+      <pre>sha256sum StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
+      <p class="hint">Compare against the .sha256 file on the release page.</p>
     </details>
   </section>
 
@@ -84,14 +83,14 @@
     <p class="blurb">The small build for old low-RAM machines and 32-bit UEFI tablets.
       Same idea, much smaller footprint. No graphical desktop, by design, to keep RAM use low.</p>
     <p class="best">Best for: older 32-bit PCs, 2GB RAM machines</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso.part00">Download (5 parts)</a>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso">Download 469 MB</a>
     <details>
-      <summary>This build is split into parts — how to rejoin</summary>
-      <pre>cat StormRavenOS-Tiny-32bit-UEFI.iso.part* &gt; StormRavenOS-Tiny-32bit-UEFI.iso</pre>
-      <p class="label">Then check it</p>
-      <pre>sha256sum -c StormRavenOS-Tiny-32bit-UEFI.iso.sha256</pre>
+      <summary>Check the download before flashing</summary>
+      <p class="hint">One file, nothing to rejoin. Verify it first:</p>
+      <pre>sha256sum StormRavenOS-Tiny-32bit-UEFI.iso</pre>
       <p class="hint">Expected SHA-256:
         <code class="sha">b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
+      <p class="hint">Boots 32-bit UEFI, 64-bit UEFI and legacy BIOS.</p>
     </details>
   </section>
 
