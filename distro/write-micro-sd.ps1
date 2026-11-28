@@ -28,10 +28,12 @@ param(
 $ErrorActionPreference = "Continue"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
-$BaseUrl   = "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+# Images are published on the GitHub release, not fetched from a gateway.
+# Override with STORMRAVEN_IMAGE_BASE if you host them yourself.
+$BaseUrl   = if ($env:STORMRAVEN_IMAGE_BASE) { $env:STORMRAVEN_IMAGE_BASE.TrimEnd('/') } else { "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts" }
 $IsoName   = "StormRavenOS-Micro-v1.0-amd64.iso"
-$IsoUrl    = "$BaseUrl/iso/$IsoName"
-$SumUrl    = "$BaseUrl/iso/$IsoName.sha256"
+$IsoUrl    = "$BaseUrl/$IsoName"
+$SumUrl    = "$BaseUrl/$IsoName.sha256"
 $WorkDir   = "C:\StormRaven\sdprep"
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
 $LogPath   = Join-Path $DesktopDir "StormRaven-Micro-SD-Log.txt"
