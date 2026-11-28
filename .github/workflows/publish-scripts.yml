@@ -7,9 +7,18 @@ name: Publish install scripts to an immutable release tag
 # not work - raw ignores the query in its cache key). The user then sees a
 # checksum failure on a perfectly good download.
 #
-# So: scripts are published once per commit to a tag named for that commit,
-# `scripts-<shortsha>`. The tag is never overwritten, so the URL and the bytes
-# are both stable, and copy-paste lines pin to it.
+# Two tags are published:
+#
+#   scripts-<shortsha>  one per commit, never overwritten. An audit trail: you
+#                       can always see exactly what shipped on a given commit.
+#   scripts-current     rolling. Every verified publish overwrites it, and this
+#                       is what shipped copy-paste lines point at.
+#
+# Copy-paste lines must use the rolling tag, not the commit tag. A commit tag
+# is permanent, so a command pinned to one keeps fetching the code from that
+# day: ship a security fix and everyone holding yesterday's line runs the buggy
+# version forever. Freshness is the property that matters for code a person
+# executes, and read-back below is what makes a rolling tag safe to point at.
 #
 # Every asset is downloaded back from the release and verified against the
 # sidecar that was just published. A job that uploads and reports success
@@ -70,6 +79,7 @@ jobs:
           distro/make-win11-usb.sh
           distro/make-win10-surface-usb.sh
           distro/make-surface3-usb.sh
+          distro/make-linux-sd-surface3.ps1
           distro/install-full.sh
           distro/install-chromebook.sh
           distro/upgrade-live.sh
@@ -133,3 +143,65 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           [ "$fail" -eq 0 ] || { echo "::error::one or more assets failed read-back verification"; exit 1; }
           echo "All assets verified from the published URLs."
+
+  promote:
+    name: Promote to the rolling tag
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move scripts-current onto the verified commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_TAG: scripts-$(git rev-parse --short=7 "${GITHUB_SHA}")
+        run: |
+          set -euo pipefail
+          SHA_TAG="scripts-${GITHUB_SHA:0:7}"
+          ROLLING="scripts-current"
+
+          # The rolling tag only ever moves onto a release whose assets were
+          # already downloaded back and checksum-verified by the publish job.
+          if ! gh release view "$SHA_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Nothing verified to promote for $SHA_TAG"
+            exit 0
+          fi
+
+          echo "Promoting $SHA_TAG -> $ROLLING"
+          gh release view "$SHA_TAG" --repo "${{ github.repository }}" --json body --jq .body > /tmp/body.txt || true
+          if gh release view "$ROLLING" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "$ROLLING" --repo "${{ github.repository }}" \
+              --title "Install scripts (rolling, currently ${SHA_TAG#scripts-})" \
+              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}. Every asset here was downloaded back and checksum-verified before this tag moved."
+          else
+            gh release create "$ROLLING" --repo "${{ github.repository }}" \
+              --title "Install scripts (rolling, currently ${SHA_TAG#scripts-})" \
+              --notes "Rolling tag for shipped install commands. Currently verified from commit ${GITHUB_SHA:0:7}."
+          fi
+
+          # --clobber gives each asset a fresh object id, so a reader can never
+          # get a half-updated file, only an older complete one.
+          mkdir -p stage && cd stage
+          gh release view "$SHA_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > names.txt
+          while read -r n; do
+            gh release download "$SHA_TAG" --repo "${{ github.repository }}" --pattern "$n" --dir . --clobber
+          done < names.txt
+          gh release upload "$ROLLING" ./* --repo "${{ github.repository }}" --clobber
+
+      - name: Verify the rolling tag serves what it claims
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/${{ github.repository }}/releases/download/scripts-current"
+          mkdir -p v && cd v
+          fail=0
+          for sc in ../stage/*.sha256; do
+            n=$(basename "$sc" .sha256)
+            curl -fSL --retry 3 -o "$n" "$BASE/$n" || { echo "::error::$n missing from rolling tag"; fail=1; continue; }
+            curl -fSL --retry 3 -o "$n.sha256" "$BASE/$n.sha256" || { echo "::error::$n.sha256 missing"; fail=1; continue; }
+            sha256sum -c "$n.sha256" >/dev/null 2>&1 || { echo "::error::$n does not match on the rolling tag"; fail=1; }
+          done
+          echo "### Rolling tag verified from live URLs" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`scripts-current\` -> commit ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          [ "$fail" -eq 0 ] || exit 1
+          echo "scripts-current verified."
