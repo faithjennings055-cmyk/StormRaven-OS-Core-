@@ -66,6 +66,54 @@ while read -r name url want _rest; do
   echo "[get]  $name"
   dest="$STAGE/$name"
 
+  # A url may be a comma-separated list of parts. Assembling them here is what
+  # lets an artifact that only exists split on the release (a 7 GB Windows image
+  # under GitHub's 2 GiB asset cap) be exported like any other build.
+  if [ "${url#*,}" != "$url" ]; then
+    echo "[parts] $name arrives as multiple pieces"
+    : > "$dest"
+    pmiss=0
+    for piece in $(printf '%s' "$url" | tr ',' ' '); do
+      if ! curl -fSL --retry 3 --retry-delay 5 --http1.1 -o "$dest.one" "$piece"; then
+        echo "[warn] $name: piece failed $piece"; pmiss=1; break
+      fi
+      cat "$dest.one" >> "$dest"
+      rm -f "$dest.one"
+    done
+    [ "$pmiss" -eq 0 ] || { fail=$((fail+1)); rm -f "$dest"; continue; }
+    size=$(stat -c%s "$dest")
+    actual=$(sha256sum "$dest" | cut -d' ' -f1)
+    if [ -n "${want:-}" ] && [ "$want" != "-" ] && [ "$actual" != "$want" ]; then
+      echo "[warn] $name: assembled checksum mismatch"
+      echo "       expected $want"; echo "       actual   $actual"
+      fail=$((fail+1)); rm -f "$dest"; continue
+    fi
+    case "$name" in
+      *.iso) head -c 40000 "$dest" | grep -qa "CD001" || { echo "[warn] $name has no ISO9660 magic"; fail=$((fail+1)); rm -f "$dest"; continue; } ;;
+    esac
+    echo "[ok]   $name assembled from parts, $size bytes"
+    printf '%s  %s\n' "$actual" "$name" > "$dest.sha256"
+    echo "$name | $size | $actual | $(printf '%s' "$url" | cut -d, -f1) (parts) | $(printf '%s' "$url" | tr ',' '\n' | wc -l) parts" >> "$MANIFEST_OUT"
+    count=$((count+1))
+    continue
+  fi
+
+  # Probe first. A 200 with an error page body is indistinguishable from a build
+  # once it is on disk and hashed, so check the response is a real file: it must
+  # declare a length, and anything large must support byte ranges (a host that
+  # cannot resume cannot serve a 7 GB image reliably either).
+  probe=$(curl -sIL --max-time 30 "$url" | tr -d '\r' || true)
+  declared=$(printf '%s' "$probe" | awk 'tolower($0) ~ /^content-length:/ {print $2}' | tail -n 1)
+  ranges=$(printf '%s' "$probe" | grep -ic 'accept-ranges: *bytes' || true)
+  if [ -z "${declared:-}" ]; then
+    echo "[warn] $name: source declares no Content-Length, cannot verify it is a real file"
+    fail=$((fail+1)); continue
+  fi
+  if [ "$declared" -gt 5242880 ] && [ "${ranges:-0}" -eq 0 ]; then
+    echo "[warn] $name: $declared bytes but no byte-range support; refusing a source that cannot resume"
+    fail=$((fail+1)); continue
+  fi
+
   if [ ! -s "$dest" ]; then
     if ! curl -fSL --retry 3 --retry-delay 5 --http1.1 -C - -o "$dest.part" "$url"; then
       echo "[warn] download failed: $name"; fail=$((fail+1)); rm -f "$dest.part"; continue
@@ -102,10 +150,25 @@ JOIN
     count=$((count+1))
     continue
   fi
-  if [ "$size" -lt 1024 ]; then
-    echo "[warn] $name is only $size bytes, probably an error page not a build"
-    fail=$((fail+1)); continue
+  if [ "$size" -ne "$declared" ]; then
+    echo "[warn] $name: got $size bytes, source declared $declared (truncated or different object)"
+    fail=$((fail+1)); rm -f "$dest"; continue
   fi
+  if [ "$size" -lt 1048576 ] && [ "${declared}" -gt 1048576 ]; then
+    echo "[warn] $name is only $size bytes for a $declared byte artifact"
+    fail=$((fail+1)); rm -f "$dest"; continue
+  fi
+
+  # An .iso that is not an ISO9660 image is a mislabel, which is how a v3.9.0
+  # build ended up published under a 26.04 filename. Check the magic, not the name.
+  case "$name" in
+    *.iso)
+      if ! head -c 40000 "$dest" | grep -qa "CD001"; then
+        echo "[warn] $name does not contain ISO9660 magic; not publishing it as an ISO"
+        fail=$((fail+1)); rm -f "$dest"; continue
+      fi
+      ;;
+  esac
 
   actual=$(sha256sum "$dest" | cut -d' ' -f1)
 
@@ -136,6 +199,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 [ "$count" -gt 0 ] || die "nothing staged"
+if [ "$fail" -gt 0 ]; then
+  die "$fail artifact(s) failed validation. Publishing a subset would make a known-bad artifact look verified, so nothing was published. Fix the source or remove the entry, then re-run."
+fi
 
 if ! command -v gh >/dev/null 2>&1; then
   die "gh CLI not found; staged files are in $STAGE, publish them yourself"
