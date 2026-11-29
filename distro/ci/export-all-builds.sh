@@ -93,7 +93,33 @@ while read -r name url want _rest; do
     esac
     echo "[ok]   $name assembled from parts, $size bytes"
     printf '%s  %s\n' "$actual" "$name" > "$dest.sha256"
-    echo "$name | $size | $actual | $(printf '%s' "$url" | cut -d, -f1) (parts) | $(printf '%s' "$url" | tr ',' '\n' | wc -l) parts" >> "$MANIFEST_OUT"
+
+    # An assembled file is still subject to GitHub's per-asset cap. Win11 arrives
+    # as 4 parts, joins to 6.8 GB, and then has to be split again to upload: the
+    # cap applies to what we publish, not to how it arrived.
+    if [ "$size" -gt "$MAX_BYTES" ]; then
+      split -b "$MAX_BYTES" -d -a 2 "$dest" "$STAGE/${name}.part"
+      mparts=$(ls "$STAGE/${name}".part* 2>/dev/null | wc -l || true)
+      cat > "$STAGE/join-${name}.sh" <<JOIN
+#!/usr/bin/env bash
+# Rejoins ${name} from its parts, then verifies it.
+# Parts exist because GitHub caps a single release asset at 2 GiB.
+set -euo pipefail
+cd "\$(dirname "\$0")"
+for i in \$(seq -f "%02g" 0 \$(( ${mparts} - 1 ))); do
+  [ -f "${name}.part\$i" ] || { echo "missing ${name}.part\$i" >&2; exit 1; }
+done
+cat ${name}.part* > ${name}
+sha256sum -c ${name}.sha256
+echo "Done. ${name} is ready."
+JOIN
+      chmod +x "$STAGE/join-${name}.sh"
+      echo "[split] $name republished as ${mparts} parts"
+      echo "$name | $size | $actual | release parts | ${mparts} parts" >> "$MANIFEST_OUT"
+      rm -f "$dest"
+    else
+      echo "$name | $size | $actual | $(printf '%s' "$url" | cut -d, -f1) (parts) | $(printf '%s' "$url" | tr ',' '\n' | wc -l) parts" >> "$MANIFEST_OUT"
+    fi
     count=$((count+1))
     continue
   fi
