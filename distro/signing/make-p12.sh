@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# =============================================================================
+# make-p12.sh - combine an Apple .cer with the private key that made the CSR
+#                and produce a .p12 ready for the signing workflow.
+#
+# Why this exists: the private key never leaves the secrets store, so the pairing
+# step has to happen wherever the key is, not on someone's Mac.
+#
+#   ./make-p12.sh --cer StormRavenOS-Distribution.cer --out stormraven.p12
+#   ./make-p12.sh --cer x.cer --out x.p12 --password-file /tmp/pw
+#
+# Refuses to continue if the certificate's public key does not match the key,
+# which is the one mistake that produces a .p12 that looks fine and signs
+# nothing.
+# =============================================================================
+set -euo pipefail
+
+CER=""
+OUT="stormraven.p12"
+KEY_PEM=""
+PASSWORD=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --cer) CER="$2"; shift 2 ;;
+    --out) OUT="$2"; shift 2 ;;
+    --key) KEY_PEM="$2"; shift 2 ;;
+    --password) PASSWORD="$2"; shift 2 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$CER" ] || { echo "[FAIL] --cer is required" >&2; exit 2; }
+[ -f "$CER" ] || { echo "[FAIL] no such file: $CER" >&2; exit 2; }
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# 1. The key. Preference: explicit --key, then the secrets store.
+if [ -n "$KEY_PEM" ]; then
+  cp "$KEY_PEM" "$TMP/key.pem"
+else
+  if ! platform secrets get APPLE_CERT_KEY_PEM 2>/dev/null | base64 -d > "$TMP/key.pem"; then
+    echo "[FAIL] could not read APPLE_CERT_KEY_PEM from secrets, and no --key given" >&2
+    exit 2
+  fi
+fi
+[ -s "$TMP/key.pem" ] || { echo "[FAIL] private key is empty" >&2; exit 2; }
+openssl rsa -in "$TMP/key.pem" -noout -check >/dev/null 2>&1 \
+  || { echo "[FAIL] private key is not a valid RSA key" >&2; exit 2; }
+
+# 2. The certificate. Apple hands out DER; normalize to PEM either way.
+if openssl x509 -in "$CER" -noout 2>/dev/null; then
+  cp "$CER" "$TMP/cert.pem"
+else
+  openssl x509 -inform DER -in "$CER" -out "$TMP/cert.pem" 2>/dev/null \
+    || { echo "[FAIL] $CER is not a PEM or DER certificate" >&2; exit 2; }
+fi
+
+# 3. The check that matters: do the public keys actually match?
+KEY_MOD=$(openssl rsa -in "$TMP/key.pem" -noout -modulus 2>/dev/null | openssl sha256)
+CERT_MOD=$(openssl x509 -in "$TMP/cert.pem" -noout -modulus 2>/dev/null | openssl sha256)
+if [ "$KEY_MOD" != "$CERT_MOD" ]; then
+  echo "[FAIL] the certificate does not match this private key." >&2
+  echo "       The CSR that produced it was made with a different key." >&2
+  echo "       Pairing them would give a .p12 that signs nothing." >&2
+  exit 1
+fi
+echo "[+] certificate and private key match"
+
+# 4. Report what we are about to hand over.
+openssl x509 -in "$TMP/cert.pem" -noout -subject -issuer -dates 2>/dev/null | sed 's/^/    /'
+
+# 5. Bundle.
+if [ -z "$PASSWORD" ]; then
+  PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)"
+  echo "[+] generated a passphrase (stored by the caller, never printed here)"
+fi
+
+openssl pkcs12 -export \
+  -inkey "$TMP/key.pem" \
+  -in "$TMP/cert.pem" \
+  -name "StormRaven OS" \
+  -out "$OUT" \
+  -passout "pass:$PASSWORD" 2>/dev/null \
+  || { echo "[FAIL] openssl pkcs12 failed" >&2; exit 1; }
+
+chmod 600 "$OUT"
+echo "[+] wrote $OUT ($(stat -c %s "$OUT") bytes)"
+echo "$PASSWORD" > "${OUT}.passphrase"
+chmod 600 "${OUT}.passphrase"
+echo "[+] passphrase in ${OUT}.passphrase (mode 600) - move both somewhere durable"
+echo ""
+echo "Next:"
+echo "  base64 -w0 $OUT > $OUT.b64"
+echo "  # then store $OUT.b64 as APPLE_P12_BASE64 and the passphrase as APPLE_P12_PASSWORD"
