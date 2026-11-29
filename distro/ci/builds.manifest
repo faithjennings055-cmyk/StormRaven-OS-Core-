@@ -1,14 +1,27 @@
-# StormRaven OS — every build, every agent, one list
+# StormRaven OS — every build, one list, one canonical source per artifact
 #
 # Format: <name> <url> [sha256]
-# Leave sha256 as - to record whatever is downloaded.
-# A sha256 that does not match stops the export.
+#
+# Rules:
+#   - Point at the canonical copy, not at whichever gateway happens to be up.
+#   - When a hash is known, pin it. A mismatch stops the export rather than
+#     publishing a different build under a familiar name.
+#   - Two agents serving different bytes under the same name is exactly the bug
+#     this file exists to catch. The manifest records what it fetched, so a
+#     divergence shows up in the report instead of silently shipping.
 
-# --- Echo: Ubuntu, Windows, Tiny ---
-StormRavenOS-Ubuntu-26.04-amd64.iso   https://echo-at-faith-s-workspace-2.skydive.app/file/ubuntu  -
-StormRavenOS-Win11-Ymir-Edition.iso   https://echo-at-faith-s-workspace-2.skydive.app/file/win11   -
-StormRavenOS-Tiny-32bit-UEFI.iso      https://echo-at-faith-s-workspace-2.skydive.app/file/tiny    -
+# --- Ubuntu 26.04 (canonical: the verified GitHub release asset) ---
+# Echo's gateway serves a parallel 1.93 GiB build (66fe3596) under the same name.
+# It is a genuine 26.04 build, but everything else points at this one, so this
+# one ships. Pinned so an accidental swap fails loudly instead of silently.
+StormRavenOS-Ubuntu-26.04-amd64.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso  a5eefd6526c9d71f8af6c177a66759a4c1fd52f96583dbc74ac56a2c29b51046
 
-# --- Mobile, already on GitHub ---
-StormRavenOS.apk  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.apk  -
-StormRavenOS.ipa  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.ipa  -
+# --- Windows 11 Ymir (7.25 GB, splits into 4 parts automatically) ---
+StormRavenOS-Win11-Ymir-Edition.iso  https://echo-at-faith-s-workspace-2.skydive.app/file/win11  339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a
+
+# --- Tiny (32-bit UEFI console build) ---
+StormRavenOS-Tiny-32bit-UEFI.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso  b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a
+
+# --- Mobile ---
+StormRavenOS.apk  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.apk  93c171bd8bb48ff50af5ae4357857f8c7d1947fd386edd1200f5f901f76a702b
+StormRavenOS.ipa  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS.ipa  64b4816d4943bc7ee2d67d169823ce78fa060b4dbbb725a869868e1a0058e373
