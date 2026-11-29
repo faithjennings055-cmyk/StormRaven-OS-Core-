@@ -1,23 +1,22 @@
-# StormRaven OS — every build, one list, one canonical source per artifact
+# StormRaven OS — every build, one list, canonical sources only
 #
 # Format: <name> <url> [sha256]
+# A url may be a comma-separated list of parts; they are joined and hashed.
 #
 # Rules:
-#   - Point at the canonical copy, not at whichever gateway happens to be up.
-#   - When a hash is known, pin it. A mismatch stops the export rather than
-#     publishing a different build under a familiar name.
-#   - Two agents serving different bytes under the same name is exactly the bug
-#     this file exists to catch. The manifest records what it fetched, so a
-#     divergence shows up in the report instead of silently shipping.
+#   - Canonical source only. Never a crew gateway: those serve 410s and stubs,
+#     and a stub hashes fine, which is how a 148 KB error page nearly shipped as
+#     a 7 GB Windows ISO.
+#   - Every hash is pinned. A mismatch stops the export.
+#   - The exporter refuses to publish anything it could not fully verify. A bad
+#     entry fails the run instead of being skipped, because a partial publish
+#     makes the good files look vouched-for alongside the bad one.
 
-# --- Ubuntu 26.04 (canonical: the verified GitHub release asset) ---
-# Echo's gateway serves a parallel 1.93 GiB build (66fe3596) under the same name.
-# It is a genuine 26.04 build, but everything else points at this one, so this
-# one ships. Pinned so an accidental swap fails loudly instead of silently.
+# --- Ubuntu 26.04 (canonical) ---
 StormRavenOS-Ubuntu-26.04-amd64.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso  a5eefd6526c9d71f8af6c177a66759a4c1fd52f96583dbc74ac56a2c29b51046
 
-# --- Windows 11 Ymir (7.25 GB, splits into 4 parts automatically) ---
-StormRavenOS-Win11-Ymir-Edition.iso  https://echo-at-faith-s-workspace-2.skydive.app/file/win11  339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a
+# --- Windows 11 Ymir (7.25 GB, only exists as 4 parts) ---
+StormRavenOS-Win11-Ymir-Edition.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part00,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part01,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part02,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part03  339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a
 
 # --- Tiny (32-bit UEFI console build) ---
 StormRavenOS-Tiny-32bit-UEFI.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso  b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a
