@@ -80,7 +80,7 @@ while read -r name url want _rest; do
     # instead of handing back a folder of files and a note.
     echo "[split] $name is $size bytes, splitting into parts under 2 GiB"
     split -b "$MAX_BYTES" -d -a 2 "$dest" "$STAGE/${name}.part"
-    parts=$(ls "$STAGE/${name}".part* | wc -l)
+    parts=$(ls "$STAGE/${name}".part* 2>/dev/null | wc -l || true)
     cat > "$STAGE/join-${name}.sh" <<JOIN
 #!/usr/bin/env bash
 # Rejoins ${name} from its parts, then verifies it.
@@ -167,7 +167,7 @@ for sc in "$STAGE"/*.sha256; do
   # A split artifact has no single asset; it has .part00, .part01, ... and the
   # sidecar describes the joined file. Hash the joined bytes, not the parts, or
   # verification fails on a perfectly good export.
-  parts=$(ls "$STAGE/${n}".part* 2>/dev/null | wc -l)
+  parts=$(ls "$STAGE/${n}".part* 2>/dev/null | wc -l || true)
   if [ "$parts" -gt 0 ]; then
     echo "[get]  $n ($parts parts)"
     : > "/tmp/verify-$n"
