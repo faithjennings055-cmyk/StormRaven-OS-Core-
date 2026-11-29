@@ -52,17 +52,20 @@ fi
 # signing certificate. Detect the type rather than assuming RSA: a hardcoded
 # `openssl rsa` rejects a perfectly good EC pair, and the failure lands at the
 # worst moment (after the cert is issued).
-KEY_TYPE=$(openssl pkey -in "$TMP/key.pem" -noout -text 2>/dev/null | head -n 1 || true)
-case "$KEY_TYPE" in
-  *EC*|*"Private-Key: (256 bit)"*)  KEY_ALG="EC" ;;
-  *RSA*|*"Private-Key: ("*bit*)       KEY_ALG="RSA" ;;
-  *) KEY_ALG="" ;;
-esac
-if [ -z "$KEY_ALG" ]; then
-  # openssl pkey -text wording varies across versions; fall back to a real check.
-  if openssl rsa -in "$TMP/key.pem" -noout -check >/dev/null 2>&1; then KEY_ALG="RSA"
-  elif openssl ec -in "$TMP/key.pem" -noout -check >/dev/null 2>&1 || openssl pkey -in "$TMP/key.pem" -noout >/dev/null 2>&1; then KEY_ALG="EC"
-  else echo "[FAIL] private key is neither a valid RSA nor EC key" >&2; exit 2; fi
+# Detect by what the key actually contains, not by its size. A P-384 or P-521
+# EC key prints "Private-Key: (384 bit)" just like RSA does, so matching on the
+# bit count sends EC keys down the RSA branch. Curve parameters only appear for
+# EC; modulus and publicExponent only appear for RSA.
+KEY_TEXT=$(openssl pkey -in "$TMP/key.pem" -noout -text 2>/dev/null || true)
+if [ -z "$KEY_TEXT" ]; then
+  echo "[FAIL] could not parse the private key at all" >&2; exit 2
+fi
+if printf '%s' "$KEY_TEXT" | grep -qE "ASN1 OID|NIST CURVE"; then
+  KEY_ALG="EC"
+elif printf '%s' "$KEY_TEXT" | grep -qE "modulus|publicExponent"; then
+  KEY_ALG="RSA"
+else
+  echo "[FAIL] private key is neither RSA nor EC" >&2; exit 2
 fi
 echo "[+] private key: $KEY_ALG"
 
