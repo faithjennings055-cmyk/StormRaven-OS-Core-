@@ -406,6 +406,18 @@ def main():
             extra = "" if r["ok"] else f"  {r['error']}"
             log(f"  {mark} {r['agent']:12} {r['name']}{extra}")
 
+    # A file that matches its own sidecar can still be the wrong file under the
+    # wrong name: on 2026-11-28 a43... appeared as both "Ubuntu-26.04" and
+    # "Infinity-Protocol-v3.9.0", each with a matching sidecar. Integrity
+    # verification cannot see that. Identity can, by noticing one hash wearing
+    # two names.
+    by_hash = {}
+    for r in results:
+        if not r["ok"] or not r["actual"]:
+            continue
+        by_hash.setdefault(r["actual"], []).append(f"{r['agent']}/{r['name']}")
+    aliases = {h: names for h, names in by_hash.items() if len({n.split("/",1)[1] for n in names}) > 1}
+
     good = [r for r in results if r["ok"]]
     bad = [r for r in results if not r["ok"]]
     elapsed = time.time() - started
@@ -419,6 +431,7 @@ def main():
         "bytes": goodbytes,
         "seconds": round(elapsed, 1),
         "skipped": [{"agent": a, "name": n, "size": s} for a, n, s in skipped],
+        "same_bytes_different_names": {h: names for h, names in aliases.items()},
         "files": results,
     }
     report_path = os.path.join(args.out, "export-report.json")
@@ -427,6 +440,14 @@ def main():
 
     log("")
     log(f"  verified {len(good)} of {len(results)} artifacts, {goodbytes/1024**3:.2f} GiB in {elapsed:.1f}s")
+
+    if aliases:
+        log("")
+        log(f"  WARNING: {len(aliases)} file(s) are published under more than one name.")
+        log("           Every hash matches its sidecar, so integrity checks pass.")
+        log("           This is how a build ends up mislabelled:")
+        for h, names in aliases.items():
+            log(f"             {h[:16]}…  <- {', '.join(names)}")
     log(f"  report: {report_path}")
 
     if args.bundle and good:
