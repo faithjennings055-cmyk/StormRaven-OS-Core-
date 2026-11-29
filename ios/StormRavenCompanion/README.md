@@ -75,3 +75,23 @@ Both devices must be on the same network, or use a tunnel (e.g. Tailscale) for r
 
 > Note: `POST /commands` is deliberately allow-listed. Unknown intents are **rejected**,
 > and `shutdown_kernel` is never permitted over the mobile bridge.
+
+## Building on a device
+
+The project is preconfigured to sign under the **StormRaven Apple Developer team**
+(`DEVELOPMENT_TEAM = H8KCQ249KL`) in both Debug and Release. Bundle id is
+`com.stormraven.companion`.
+
+1. Open `StormRavenCompanion.xcodeproj` in Xcode 16+
+2. Select the `StormRavenCompanion` target -> Signing & Capabilities
+3. Confirm your Apple ID is added in Xcode > Settings > Accounts, and that the team
+   dropdown reads the StormRaven team. Automatic signing will create or fetch a
+   provisioning profile for the device you plug in.
+4. Plug in the iPhone, select it as the run destination, press Run.
+
+If Xcode reports the bundle id is already taken, change `PRODUCT_BUNDLE_IDENTIFIER`
+to something unique (e.g. `com.yourname.stormraven.companion`) — you can only register a
+bundle id once per developer account.
+
+For TestFlight distribution you need an App Store Connect API key in addition to the
+team ID; that is not configured here.
