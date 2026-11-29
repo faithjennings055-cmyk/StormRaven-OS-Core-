@@ -13,7 +13,11 @@
 #     makes the good files look vouched-for alongside the bad one.
 
 # --- Ubuntu 26.04 (canonical) ---
-StormRavenOS-Ubuntu-26.04-amd64.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso  a5eefd6526c9d71f8af6c177a66759a4c1fd52f96583dbc74ac56a2c29b51046
+# One Ubuntu. Rebuilt from current main with genuine GNOME plus the Ymir layer,
+# and the gdm3 session actually pinned (DefaultSession + AccountsService).
+# Ships as two parts because it is 2.08 GB; the exporter joins them and the
+# pinned hash is of the joined image, not of either part.
+StormRavenOS-Ubuntu-26.04-amd64.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.part00,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso.part01  2cb2234ed2d944b22144ac3076e64df0021ce858cc6f8536e1d195b46c08b2dd
 
 # --- Windows 11 Ymir (7.25 GB, only exists as 4 parts) ---
 StormRavenOS-Win11-Ymir-Edition.iso  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part00,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part01,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part02,https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Ymir-Edition.iso.part03  339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a
