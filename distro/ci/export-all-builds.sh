@@ -162,10 +162,33 @@ base="https://github.com/$REPO/releases/download/$TAG"
 rc=0
 for sc in "$STAGE"/*.sha256; do
   n=$(basename "$sc" .sha256)
-  curl -fSL --retry 3 -o "/tmp/verify-$n" "$base/$n" || { echo "[FAIL] $n missing"; rc=1; continue; }
-  actual=$(sha256sum "/tmp/verify-$n" | cut -d' ' -f1)
   expected=$(cut -d' ' -f1 "$sc")
-  if [ "$actual" = "$expected" ]; then echo "[ok]   $n"; else echo "[FAIL] $n read-back mismatch"; rc=1; fi
+
+  # A split artifact has no single asset; it has .part00, .part01, ... and the
+  # sidecar describes the joined file. Hash the joined bytes, not the parts, or
+  # verification fails on a perfectly good export.
+  parts=$(ls "$STAGE/${n}".part* 2>/dev/null | wc -l)
+  if [ "$parts" -gt 0 ]; then
+    echo "[get]  $n ($parts parts)"
+    : > "/tmp/verify-$n"
+    miss=0
+    for p in $(seq -f "%02g" 0 $((parts - 1))); do
+      curl -fSL --retry 3 -o "/tmp/verify-$n.p$p" "$base/${n}.part$p" || { echo "[FAIL] ${n}.part$p missing"; miss=1; break; }
+      cat "/tmp/verify-$n.p$p" >> "/tmp/verify-$n"
+      rm -f "/tmp/verify-$n.p$p"
+    done
+    [ "$miss" -eq 0 ] || { rc=1; rm -f "/tmp/verify-$n"; continue; }
+  else
+    curl -fSL --retry 3 -o "/tmp/verify-$n" "$base/$n" || { echo "[FAIL] $n missing"; rc=1; continue; }
+  fi
+
+  actual=$(sha256sum "/tmp/verify-$n" | cut -d' ' -f1)
+  if [ "$actual" = "$expected" ]; then
+    echo "[ok]   $n"
+  else
+    echo "[FAIL] $n read-back mismatch"
+    rc=1
+  fi
   rm -f "/tmp/verify-$n"
 done
 
