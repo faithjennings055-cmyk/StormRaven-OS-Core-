@@ -103,6 +103,14 @@ while read -r name url want _rest; do
   # declare a length, and anything large must support byte ranges (a host that
   # cannot resume cannot serve a 7 GB image reliably either).
   probe=$(curl -sIL --max-time 30 "$url" | tr -d '\r' || true)
+  # Status first. A 410 Gone can carry a 200-shaped body, and curl -f only
+  # catches it if the status survives redirects; assert it here explicitly so
+  # the rule is auditable instead of implied by a flag.
+  status=$(printf '%s' "$probe" | awk 'tolower($0) ~ /^http/ {code=$2} END {print code}' | tr -d '\r')
+  case "${status:-}" in
+    200|206) ;;
+    *) echo "[warn] $name: source returned ${status:-no status}, not a 200/206 download"; fail=$((fail+1)); continue ;;
+  esac
   declared=$(printf '%s' "$probe" | awk 'tolower($0) ~ /^content-length:/ {print $2}' | tail -n 1)
   ranges=$(printf '%s' "$probe" | grep -ic 'accept-ranges: *bytes' || true)
   if [ -z "${declared:-}" ]; then
@@ -115,8 +123,11 @@ while read -r name url want _rest; do
   fi
 
   if [ ! -s "$dest" ]; then
-    if ! curl -fSL --retry 3 --retry-delay 5 --http1.1 -C - -o "$dest.part" "$url"; then
-      echo "[warn] download failed: $name"; fail=$((fail+1)); rm -f "$dest.part"; continue
+    code=$(curl -fSL --retry 3 --retry-delay 5 --http1.1 -C - -o "$dest.part" \
+             -w '%{http_code}' "$url" || echo "fail")
+    if [ "$code" = "fail" ] || { [ "$code" != "200" ] && [ "$code" != "206" ]; }; then
+      echo "[warn] $name: download status '$code', not a complete fetch"
+      fail=$((fail+1)); rm -f "$dest.part"; continue
     fi
     mv "$dest.part" "$dest"
   fi
