@@ -47,8 +47,24 @@ else
   fi
 fi
 [ -s "$TMP/key.pem" ] || { echo "[FAIL] private key is empty" >&2; exit 2; }
-openssl rsa -in "$TMP/key.pem" -noout -check >/dev/null 2>&1 \
-  || { echo "[FAIL] private key is not a valid RSA key" >&2; exit 2; }
+
+# Apple's CSR assistant produces RSA today, but an EC key is equally valid for a
+# signing certificate. Detect the type rather than assuming RSA: a hardcoded
+# `openssl rsa` rejects a perfectly good EC pair, and the failure lands at the
+# worst moment (after the cert is issued).
+KEY_TYPE=$(openssl pkey -in "$TMP/key.pem" -noout -text 2>/dev/null | head -n 1 || true)
+case "$KEY_TYPE" in
+  *EC*|*"Private-Key: (256 bit)"*)  KEY_ALG="EC" ;;
+  *RSA*|*"Private-Key: ("*bit*)       KEY_ALG="RSA" ;;
+  *) KEY_ALG="" ;;
+esac
+if [ -z "$KEY_ALG" ]; then
+  # openssl pkey -text wording varies across versions; fall back to a real check.
+  if openssl rsa -in "$TMP/key.pem" -noout -check >/dev/null 2>&1; then KEY_ALG="RSA"
+  elif openssl ec -in "$TMP/key.pem" -noout -check >/dev/null 2>&1 || openssl pkey -in "$TMP/key.pem" -noout >/dev/null 2>&1; then KEY_ALG="EC"
+  else echo "[FAIL] private key is neither a valid RSA nor EC key" >&2; exit 2; fi
+fi
+echo "[+] private key: $KEY_ALG"
 
 # 2. The certificate. Apple hands out DER; normalize to PEM either way.
 if openssl x509 -in "$CER" -noout 2>/dev/null; then
@@ -59,9 +75,16 @@ else
 fi
 
 # 3. The check that matters: do the public keys actually match?
-KEY_MOD=$(openssl rsa -in "$TMP/key.pem" -noout -modulus 2>/dev/null | openssl sha256)
-CERT_MOD=$(openssl x509 -in "$TMP/cert.pem" -noout -modulus 2>/dev/null | openssl sha256)
-if [ "$KEY_MOD" != "$CERT_MOD" ]; then
+# Compare the actual public keys. `-modulus` only exists for RSA, so derive the
+# public key from each side and hash the DER encoding: that works identically for
+# RSA and EC and does not depend on OpenSSL's version-specific output format.
+KEY_PUB=$(openssl pkey -in "$TMP/key.pem" -pubout -outform DER 2>/dev/null | openssl sha256)
+CERT_PUB=$(openssl x509 -in "$TMP/cert.pem" -pubkey -noout 2>/dev/null | openssl pkey -pubin -outform DER 2>/dev/null | openssl sha256)
+if [ -z "$KEY_PUB" ] || [ -z "$CERT_PUB" ]; then
+  echo "[FAIL] could not derive public keys to compare; refusing to bundle blind." >&2
+  exit 1
+fi
+if [ "$KEY_PUB" != "$CERT_PUB" ]; then
   echo "[FAIL] the certificate does not match this private key." >&2
   echo "       The CSR that produced it was made with a different key." >&2
   echo "       Pairing them would give a .p12 that signs nothing." >&2
