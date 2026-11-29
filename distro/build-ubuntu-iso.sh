@@ -571,10 +571,15 @@ XGNOME
 # gdm3 autologin for the live session (mirrors the lightdm config below, which
 # stays for anyone booting the Ethereal Void fallback).
 mkdir -p /etc/gdm3
+# DefaultSession pins the session. Autologin alone only picks the USER; which
+# session that user lands in is a separate setting, and without it gdm3 falls
+# back to its own default and the Ymir session never loads. This was being
+# written to LightDM's config only, which gdm3 does not read at all.
 cat > /etc/gdm3/custom.conf <<'GDMCONF'
 [daemon]
 AutomaticLoginEnable=true
 AutomaticLogin=ubuntu
+DefaultSession=stormraven-gnome
 WaylandEnable=true
 
 [security]
@@ -585,6 +590,17 @@ WaylandEnable=true
 
 [debug]
 GDMCONF
+
+# AccountsService entry so gdm3 has a per-user session preference to honour.
+# Without this, DefaultSession is the only hint and any per-user default wins.
+mkdir -p /var/lib/AccountsService/users
+cat > /var/lib/AccountsService/users/ubuntu <<'ACCTSVC'
+[User]
+Session=stormraven-gnome
+XSession=stormraven-gnome
+SystemAccount=false
+ACCTSVC
+chmod 600 /var/lib/AccountsService/users/ubuntu
 
 # Configure LightDM graphical autologin & tty1 fallback launcher (#48)
 mkdir -p /etc/lightdm/lightdm.conf.d /usr/share/xsessions
