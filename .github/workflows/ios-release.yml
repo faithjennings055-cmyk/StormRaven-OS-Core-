@@ -1,0 +1,156 @@
+name: iOS Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      scheme:
+        description: 'Xcode scheme (leave blank to auto-detect)'
+        required: false
+        default: ''
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install signing certificate and provisioning profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          CERT_PATH="$RUNNER_TEMP/build_certificate.p12"
+          PP_PATH="$RUNNER_TEMP/build_pp.mobileprovision"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+
+          printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$CERT_PATH"
+          printf '%s' "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o "$PP_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          security import "$CERT_PATH" \
+            -P "$P12_PASSWORD" \
+            -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -q "Apple Distribution"; then
+            curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$RUNNER_TEMP/wwdrg3.cer"
+            security import "$RUNNER_TEMP/wwdrg3.cer" -k "$KEYCHAIN_PATH" -T /usr/bin/codesign
+          fi
+
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")
+          echo "$IDENTITIES"
+          echo "$IDENTITIES" | grep -q "Apple Distribution" || {
+            echo "::error::No valid Apple Distribution identity found in keychain"
+            exit 1
+          }
+
+          PLIST=$(security cms -D -i "$PP_PATH")
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$PLIST")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /dev/stdin <<< "$PLIST")
+          APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /dev/stdin <<< "$PLIST")
+          BUNDLE_ID="${APP_ID#${TEAM_ID}.}"
+
+          if /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' /dev/stdin <<< "$PLIST" >/dev/null 2>&1; then
+            EXPORT_METHOD="ad-hoc"
+          else
+            EXPORT_METHOD="app-store-connect"
+          fi
+
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                   "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PP_PATH" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+          cp "$PP_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+
+          {
+            echo "SIGNING_KEYCHAIN_PATH=$KEYCHAIN_PATH"
+            echo "PROFILE_UUID=$UUID"
+            echo "PROFILE_NAME=$PROFILE_NAME"
+            echo "TEAM_ID=$TEAM_ID"
+            echo "BUNDLE_ID=$BUNDLE_ID"
+            echo "EXPORT_METHOD=$EXPORT_METHOD"
+          } >> "$GITHUB_ENV"
+
+          rm -f "$CERT_PATH" "$PP_PATH"
+
+      - name: Archive and export IPA
+        env:
+          INPUT_SCHEME: ${{ github.event.inputs.scheme }}
+        run: |
+          set -euo pipefail
+
+          PODFILE=$(find . -maxdepth 4 -name "Podfile" ! -path "*/Pods/*" | head -n 1 || true)
+          if [ -n "$PODFILE" ]; then
+            (cd "$(dirname "$PODFILE")" && pod install)
+          fi
+
+          WS=$(find . -maxdepth 4 -name "*.xcworkspace" ! -path "*.xcodeproj/*" ! -path "*/Pods/*" | head -n 1 || true)
+          PROJ=$(find . -maxdepth 4 -name "*.xcodeproj" ! -path "*/Pods/*" | head -n 1 || true)
+
+          if [ -n "$WS" ]; then
+            TARGET_ARGS=(-workspace "$WS")
+          elif [ -n "$PROJ" ]; then
+            TARGET_ARGS=(-project "$PROJ")
+          else
+            echo "::error::No .xcworkspace or .xcodeproj found in repository"
+            exit 1
+          fi
+
+          SCHEME="$INPUT_SCHEME"
+          if [ -z "$SCHEME" ]; then
+            SCHEME=$(xcodebuild "${TARGET_ARGS[@]}" -list -json | jq -r '(.workspace.schemes // .project.schemes)[0] // empty')
+          fi
+          [ -n "$SCHEME" ] || { echo "::error::Could not determine Xcode scheme"; exit 1; }
+
+          echo "Building scheme=$SCHEME team=$TEAM_ID bundle=$BUNDLE_ID method=$EXPORT_METHOD"
+
+          xcodebuild archive \
+            "${TARGET_ARGS[@]}" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $SIGNING_KEYCHAIN_PATH"
+
+          python3 -c 'import os, plistlib; f = open(os.environ["RUNNER_TEMP"] + "/ExportOptions.plist", "wb"); plistlib.dump({"method": os.environ["EXPORT_METHOD"], "signingStyle": "manual", "teamID": os.environ["TEAM_ID"], "provisioningProfiles": {os.environ["BUNDLE_ID"]: os.environ["PROFILE_NAME"]}}, f); f.close()'
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+
+      - name: Clean up signing keychain and profile
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN_PATH:-}" ] && [ -f "$SIGNING_KEYCHAIN_PATH" ]; then
+            security delete-keychain "$SIGNING_KEYCHAIN_PATH"
+          fi
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROFILE_UUID}.mobileprovision" \
+                  "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          fi
