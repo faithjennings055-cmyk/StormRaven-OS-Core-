@@ -13,7 +13,7 @@ on:
         required: false
         default: true
       exempt_encryption:
-        description: 'Set ITSAppUsesNonExemptEncryption=false (skip manual compliance prompt for standard/exempt encryption)'
+        description: 'Set ITSAppUsesNonExemptEncryption=false (standard/exempt encryption)'
         type: boolean
         required: false
         default: true
@@ -98,7 +98,7 @@ jobs:
 
           rm -f "$CERT_PATH" "$PP_PATH"
 
-      - name: Archive and export IPA
+      - name: Archive, patch icons & orientations, and export IPA
         env:
           INPUT_SCHEME: ${{ github.event.inputs.scheme }}
           INPUT_EXEMPT: ${{ github.event.inputs.exempt_encryption }}
@@ -131,10 +131,6 @@ jobs:
           EXTRA_FLAGS=()
           if [ "${INPUT_EXEMPT:-true}" = "true" ]; then
             EXTRA_FLAGS+=(INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO)
-            while IFS= read -r PF; do
-              /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PF" 2>/dev/null || \
-              /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PF"
-            done < <(find . -maxdepth 5 -name "Info.plist" ! -path "*/Pods/*" ! -path "*.xcarchive/*" ! -path "*/build/*")
           fi
 
           echo "Building scheme=$SCHEME team=$TEAM_ID bundle=$BUNDLE_ID build=$GITHUB_RUN_NUMBER method=$EXPORT_METHOD"
@@ -153,6 +149,114 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             OTHER_CODE_SIGN_FLAGS="--keychain $SIGNING_KEYCHAIN_PATH"
+
+          APP_DIR=$(find "$RUNNER_TEMP/App.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          [ -n "$APP_DIR" ] || { echo "::error::No .app found in archive"; exit 1; }
+          export APP_DIR
+
+          # Ensure required AppIcon catalog + 120x120 / 152x152 PNGs (fixes 90713, 90022, 90023)
+          if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$APP_DIR/Info.plist" >/dev/null 2>&1 \
+             || [ ! -f "$APP_DIR/AppIcon60x60@2x.png" ] \
+             || [ ! -f "$APP_DIR/AppIcon76x76@2x~ipad.png" ]; then
+            WORK_ASSETS="$RUNNER_TEMP/StormRavenAssets.xcassets"
+            rm -rf "$WORK_ASSETS"
+            EXISTING_AC=$(find . -maxdepth 5 -name "*.xcassets" ! -path "*/Pods/*" ! -path "*.xcarchive/*" ! -path "*/build/*" | head -n 1 || true)
+            if [ -n "$EXISTING_AC" ]; then
+              cp -R "$EXISTING_AC" "$WORK_ASSETS"
+              rm -rf "$WORK_ASSETS/AppIcon.appiconset"
+            else
+              mkdir -p "$WORK_ASSETS"
+              printf '{"info":{"author":"xcode","version":1}}\n' > "$WORK_ASSETS/Contents.json"
+            fi
+            mkdir -p "$WORK_ASSETS/AppIcon.appiconset"
+
+            python3 - "$WORK_ASSETS/AppIcon.appiconset" <<'PY_ICON'
+          import json, os, struct, sys, zlib
+
+          out_dir = sys.argv[1]
+
+          def write_rgb_png(path, w, h):
+              q = w // 4
+              mid = w - 2 * q
+              bg = bytes((15, 23, 42))
+              accent = bytes((56, 189, 248))
+              row_bg = b"\x00" + bg * w
+              row_ac = b"\x00" + bg * q + accent * mid + bg * q
+              rows = []
+              for y in range(h):
+                  rows.append(row_ac if q <= y < h - q else row_bg)
+              raw = b"".join(rows)
+              def chunk(tag, data):
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+              with open(path, "wb") as f:
+                  f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+          specs = [
+              ("icon-120.png", 120, "iphone", "2x", "60x60"),
+              ("icon-180.png", 180, "iphone", "3x", "60x60"),
+              ("icon-76.png",   76, "ipad",   "1x", "76x76"),
+              ("icon-152.png", 152, "ipad",   "2x", "76x76"),
+              ("icon-167.png", 167, "ipad",   "2x", "83.5x83.5"),
+              ("icon-1024.png", 1024, "ios-marketing", "1x", "1024x1024"),
+          ]
+          images = []
+          for fn, px, idiom, scale, size in specs:
+              write_rgb_png(os.path.join(out_dir, fn), px, px)
+              images.append({"filename": fn, "idiom": idiom, "scale": scale, "size": size})
+          with open(os.path.join(out_dir, "Contents.json"), "w") as f:
+              json.dump({"images": images, "info": {"author": "xcode", "version": 1}}, f, indent=2)
+          PY_ICON
+
+            xcrun actool "$WORK_ASSETS" \
+              --compile "$APP_DIR" \
+              --platform iphoneos \
+              --minimum-deployment-target 12.0 \
+              --target-device iphone \
+              --target-device ipad \
+              --app-icon AppIcon \
+              --output-partial-info-plist "$RUNNER_TEMP/icon_info.plist"
+          fi
+
+          # Patch Info.plist with icon keys, all 4 iPad multitasking orientations (fixes 90474), and export compliance
+          python3 - "$APP_DIR/Info.plist" "$RUNNER_TEMP/icon_info.plist" "${INPUT_EXEMPT:-true}" <<'PY_PLIST'
+          import os, plistlib, sys
+
+          info_path, partial_path, exempt = sys.argv[1], sys.argv[2], sys.argv[3]
+          with open(info_path, "rb") as f:
+              info = plistlib.load(f)
+
+          if os.path.exists(partial_path):
+              with open(partial_path, "rb") as f:
+                  info.update(plistlib.load(f))
+
+          all_orientations = [
+              "UIInterfaceOrientationPortrait",
+              "UIInterfaceOrientationPortraitUpsideDown",
+              "UIInterfaceOrientationLandscapeLeft",
+              "UIInterfaceOrientationLandscapeRight",
+          ]
+          info["UISupportedInterfaceOrientations"] = all_orientations
+          info["UISupportedInterfaceOrientations~ipad"] = all_orientations
+
+          if exempt == "true":
+              info["ITSAppUsesNonExemptEncryption"] = False
+
+          with open(info_path, "wb") as f:
+              plistlib.dump(info, f, fmt=plistlib.FMT_BINARY)
+
+          assert info.get("CFBundleIconName"), "CFBundleIconName still missing"
+          assert len(info["UISupportedInterfaceOrientations"]) == 4, "Orientations incomplete"
+          print("Patched Info.plist OK: CFBundleIconName=" + info["CFBundleIconName"])
+          PY_PLIST
+
+          # Re-sign the patched .app bundle inside the archive before exportArchive
+          codesign -d --entitlements - --xml "$APP_DIR" > "$RUNNER_TEMP/app.entitlements" 2>/dev/null || true
+          if grep -q "<plist" "$RUNNER_TEMP/app.entitlements" 2>/dev/null; then
+            codesign --force --sign "Apple Distribution" --keychain "$SIGNING_KEYCHAIN_PATH" --entitlements "$RUNNER_TEMP/app.entitlements" "$APP_DIR"
+          else
+            codesign --force --sign "Apple Distribution" --keychain "$SIGNING_KEYCHAIN_PATH" "$APP_DIR"
+          fi
 
           python3 -c 'import os, plistlib; f = open(os.environ["RUNNER_TEMP"] + "/ExportOptions.plist", "wb"); plistlib.dump({"method": os.environ["EXPORT_METHOD"], "signingStyle": "manual", "teamID": os.environ["TEAM_ID"], "provisioningProfiles": {os.environ["BUNDLE_ID"]: os.environ["PROFILE_NAME"]}}, f); f.close()'
 
