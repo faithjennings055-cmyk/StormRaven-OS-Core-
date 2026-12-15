@@ -9,7 +9,7 @@ The 32-bit version was delivered on 2026-11-12 to meet urgent requirements for l
 **Deliverables**:
 - **Bootable ISO**: [StormRavenOS-v3.9.0-i386.iso](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
 - **Debian Package**: [stormraven-os-3.9.0-i386.deb](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
-- **Download Hub**: [sugarplum-at-faith-s-workspace.github-hosted.app/32bit](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
+- **Download Hub**: [faithjennings055-cmyk.github.io/StormRaven-OS-Core-/32bit](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
 
 # iOS Signed Installation
 Delivered via Cloud Mac / GitHub Actions build pipeline on 2026-11-12.
@@ -17,7 +17,7 @@ Delivered via Cloud Mac / GitHub Actions build pipeline on 2026-11-12.
 **Deliverables**:
 - **Signed .ipa**: [StormRavenOS.ipa](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
 - **Signed Profile**: [StormRaven-Signed-iOS.mobileconfig](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
-- **iOS Hub**: [echo-at-faith-s-workspace.github-hosted.app/ipa](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
+- **iOS Hub**: [faithjennings055-cmyk.github.io/StormRaven-OS-Core-/ipa](https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/)
 
 **Technical Path**:
 - Compiled using macOS-15 runners via GitHub Actions.

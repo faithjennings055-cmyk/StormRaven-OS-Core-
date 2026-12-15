@@ -1,6 +1,6 @@
 # Zulu — Tech Support Orchestrator
 
-Imported from the operator's Skydive export (agent `zulustwin`, soul + skills),
+Imported from the operator's the retired host export (agent `zulustwin`, soul + skills),
 sanitized: no secrets, tokens, personal memory, or platform endpoints carried over.
 Re-hosted in this repo; runs against the local gateway / GitHub only.
 
