@@ -8,6 +8,7 @@
 import json
 import os
 import socket
+import sqlite3
 import sys
 import tempfile
 import time
@@ -26,6 +27,54 @@ from bifrost import Bifrost  # noqa: E402
 
 
 class DemogorgonAndHardeningContract(unittest.TestCase):
+    def test_loki_migrates_existing_incidents_to_constant_time_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = os.path.join(tmp, "demogorgon.db")
+            with sqlite3.connect(db_path) as conn:
+                conn.execute(
+                    """
+                    CREATE TABLE demogorgon_incidents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ts TEXT NOT NULL,
+                        module TEXT NOT NULL,
+                        event_type TEXT NOT NULL,
+                        src_ip TEXT NOT NULL,
+                        src_port INTEGER DEFAULT 0,
+                        dst_port INTEGER DEFAULT 2222,
+                        banner_served TEXT DEFAULT '',
+                        bytes_sent INTEGER DEFAULT 0,
+                        hold_duration_sec REAL DEFAULT 0.0,
+                        probes INTEGER DEFAULT 1,
+                        first_contact INTEGER DEFAULT 0,
+                        valkyrie_alert INTEGER DEFAULT 0,
+                        details TEXT DEFAULT ''
+                    )
+                    """
+                )
+                conn.executemany(
+                    """
+                    INSERT INTO demogorgon_incidents
+                        (ts, module, event_type, src_ip, bytes_sent, hold_duration_sec, valkyrie_alert)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        ("2026-01-01T00:00:00Z", "Demogorgon", "Intrusion Attempt", "203.0.113.1", 50, 0.5, 1),
+                        ("2026-01-01T00:00:01Z", "Demogorgon", "Intrusion Attempt", "203.0.113.1", 25, 0.25, 0),
+                        ("2026-01-01T00:00:02Z", "Demogorgon", "Trap Activated", "Port 2222", 0, 0, 0),
+                    ],
+                )
+
+            logger = Loki(log_dir=tmp, db_path=db_path)
+            stats = logger.summary_stats()
+            self.assertEqual(stats["totalEvents"], 3)
+            self.assertEqual(stats["uniqueSourceIps"], 1)
+            self.assertEqual(stats["totalBytesSent"], 75)
+            self.assertEqual(stats["totalHoldDurationSec"], 0.75)
+            self.assertEqual(stats["valkyrieAlerts"], 1)
+
+            logger.write_event("Demogorgon", "Intrusion Attempt", "203.0.113.2", bytes_sent=10)
+            self.assertEqual(logger.summary_stats()["uniqueSourceIps"], 2)
+
     def test_loki_writes_jsonl_and_sqlite_and_detects_first_contact(self):
         with tempfile.TemporaryDirectory() as tmp:
             logger = Loki(log_dir=tmp, db_path=os.path.join(tmp, "demogorgon.db"))
@@ -111,6 +160,40 @@ class DemogorgonAndHardeningContract(unittest.TestCase):
                 self.assertTrue(intrusion["firstContact"])
                 self.assertTrue(intrusion["valkyrieAlert"])
             finally:
+                trap.banish()
+
+    def test_demogorgon_rejects_connections_over_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logger = Loki(log_dir=tmp, db_path=os.path.join(tmp, "demogorgon.db"))
+            trap = Demogorgon(
+                port=0,
+                line_delay_sec=0.2,
+                max_hold_sec=1.0,
+                max_lines=5,
+                max_connections=1,
+                logger=logger,
+            )
+            trap.awaken()
+            first = None
+            second = None
+            try:
+                for _ in range(20):
+                    if trap.socket is not None and trap.port != 0:
+                        break
+                    time.sleep(0.02)
+                first = socket.create_connection(("127.0.0.1", trap.port), timeout=1.0)
+                first.settimeout(1.0)
+                self.assertIn(b"Connection trapped", first.recv(256))
+
+                second = socket.create_connection(("127.0.0.1", trap.port), timeout=1.0)
+                second.settimeout(1.0)
+                self.assertEqual(second.recv(1), b"")
+                self.assertEqual(trap.status_report()["maxConnections"], 1)
+            finally:
+                if first is not None:
+                    first.close()
+                if second is not None:
+                    second.close()
                 trap.banish()
 
     def test_lynn_reads_demogorgon_logs(self):

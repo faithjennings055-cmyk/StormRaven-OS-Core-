@@ -201,8 +201,15 @@ class BifrostGateContract(unittest.TestCase):
             "showcase/index.html must display the verified Ubuntu 26.04 LTS Ymir ISO SHA-256")
         self.assertIn("4b3d34edd30948e858662a410ee7815f66e1ffdc4ee1d72cbed8f9c3a1ce509b", showcase_src,
             "showcase/index.html must display the verified Windows 11 25H2 Ymir ISO SHA-256")
-        self.assertIn("echo-at-faith-s-workspace-2.skydive.app/beta", showcase_src,
-            "showcase/index.html must feature the Worldwide 1,000-Slot Beta Portal")
+        self.assertIn("faithjennings055-cmyk.github.io/StormRaven-OS-Core-/beta/", showcase_src,
+            "showcase/index.html must link to the repository-hosted beta information")
+        self.assertNotIn(".skydive.app", showcase_src,
+            "showcase/index.html must not depend on the retired Skydive host")
+        beta_page = os.path.join(ROOT, "docs", "beta", "index.html")
+        with open(beta_page, encoding="utf-8") as bf:
+            beta_src = bf.read()
+        self.assertIn("issues/new?template=beta_request.yml", beta_src)
+        self.assertIn("not enabled for this repository yet", beta_src)
 
     def test_ios_mdm_and_mobileconfig_profiles_pass_strict_plistlib_validation(self):
         import plistlib

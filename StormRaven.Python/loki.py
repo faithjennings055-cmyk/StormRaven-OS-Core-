@@ -59,6 +59,14 @@ class Loki:
         self.shadow_jsonl_path = os.path.join(LOG_DIR, "demogorgon_events.jsonl")
         self.db_path = db_path or _resolve_sqlite_path(self.raven_dir)
         self._init_db()
+        for path in (self.jsonl_path, self.shadow_jsonl_path):
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "a", encoding="utf-8"):
+                pass
+            try:
+                os.chmod(path, 0o666)
+            except OSError:
+                pass
 
     def _init_db(self) -> None:
         try:
@@ -89,6 +97,53 @@ class Loki:
                 conn.execute(
                     "CREATE INDEX IF NOT EXISTS idx_demogorgon_ts ON demogorgon_incidents(ts DESC)"
                 )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS demogorgon_sources (
+                        src_ip TEXT PRIMARY KEY
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS demogorgon_summary (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        total_events INTEGER NOT NULL,
+                        unique_source_ips INTEGER NOT NULL,
+                        total_bytes_sent INTEGER NOT NULL,
+                        total_hold_duration_sec REAL NOT NULL,
+                        valkyrie_alerts INTEGER NOT NULL
+                    )
+                    """
+                )
+                summary_initialized = conn.execute(
+                    "SELECT 1 FROM demogorgon_summary WHERE id = 1"
+                ).fetchone()
+                if summary_initialized is None:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO demogorgon_sources (src_ip)
+                        SELECT DISTINCT src_ip
+                        FROM demogorgon_incidents
+                        WHERE src_ip NOT LIKE 'Port %' AND src_ip != 'Core'
+                        """
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO demogorgon_summary (
+                            id, total_events, unique_source_ips, total_bytes_sent,
+                            total_hold_duration_sec, valkyrie_alerts
+                        )
+                        SELECT
+                            1,
+                            COUNT(*),
+                            (SELECT COUNT(*) FROM demogorgon_sources),
+                            COALESCE(SUM(bytes_sent), 0),
+                            COALESCE(SUM(hold_duration_sec), 0.0),
+                            COALESCE(SUM(valkyrie_alert), 0)
+                        FROM demogorgon_incidents
+                        """
+                    )
                 conn.commit()
             try:
                 os.chmod(self.db_path, 0o666)
@@ -156,10 +211,6 @@ class Loki:
                 os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
                 with open(path, "a", encoding="utf-8") as f:
                     f.write(line)
-                try:
-                    os.chmod(path, 0o666)
-                except Exception:
-                    pass
             except Exception:
                 pass
 
@@ -187,6 +238,31 @@ class Loki:
                         1 if first_contact else 0,
                         1 if valkyrie_alert else 0,
                         details,
+                    ),
+                )
+                if not source.startswith("Port ") and source != "Core":
+                    source_cursor = conn.execute(
+                        "INSERT OR IGNORE INTO demogorgon_sources (src_ip) VALUES (?)",
+                        (source,),
+                    )
+                    new_source = source_cursor.rowcount
+                else:
+                    new_source = 0
+                conn.execute(
+                    """
+                    UPDATE demogorgon_summary
+                    SET total_events = total_events + 1,
+                        unique_source_ips = unique_source_ips + ?,
+                        total_bytes_sent = total_bytes_sent + ?,
+                        total_hold_duration_sec = total_hold_duration_sec + ?,
+                        valkyrie_alerts = valkyrie_alerts + ?
+                    WHERE id = 1
+                    """,
+                    (
+                        new_source,
+                        int(bytes_sent),
+                        round(float(hold_duration_sec), 3),
+                        1 if valkyrie_alert else 0,
                     ),
                 )
                 conn.commit()
@@ -238,12 +314,13 @@ class Loki:
                 row = conn.execute(
                     """
                     SELECT
-                        COUNT(*) AS total_events,
-                        COUNT(DISTINCT CASE WHEN src_ip NOT LIKE 'Port %' AND src_ip != 'Core' THEN src_ip END) AS unique_ips,
-                        COALESCE(SUM(bytes_sent), 0) AS total_bytes,
-                        COALESCE(ROUND(SUM(hold_duration_sec), 3), 0.0) AS total_hold_sec,
-                        COALESCE(SUM(valkyrie_alert), 0) AS valkyrie_alerts
-                    FROM demogorgon_incidents
+                        total_events,
+                        unique_source_ips,
+                        total_bytes_sent,
+                        total_hold_duration_sec,
+                        valkyrie_alerts
+                    FROM demogorgon_summary
+                    WHERE id = 1
                     """
                 ).fetchone()
                 if row:
@@ -251,7 +328,7 @@ class Loki:
                         "totalEvents": int(row[0] or 0),
                         "uniqueSourceIps": int(row[1] or 0),
                         "totalBytesSent": int(row[2] or 0),
-                        "totalHoldDurationSec": float(row[3] or 0.0),
+                        "totalHoldDurationSec": round(float(row[3] or 0.0), 3),
                         "valkyrieAlerts": int(row[4] or 0),
                         "jsonlPath": self.jsonl_path,
                         "sqliteDb": self.db_path,

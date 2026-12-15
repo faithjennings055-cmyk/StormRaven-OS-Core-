@@ -43,18 +43,27 @@ class Demogorgon:
         line_delay_sec: float = 1.0,
         max_hold_sec: float = 30.0,
         max_lines: int = 30,
+        max_connections: int = 64,
         logger: Loki | None = None,
     ):
         self.port = int(port)
         self.line_delay_sec = float(line_delay_sec)
         self.max_hold_sec = float(max_hold_sec)
         self.max_lines = int(max_lines)
+        self.max_connections = max(1, int(max_connections))
         self.logger = logger or Loki()
         self.is_active = False
         self.trap_thread: threading.Thread | None = None
         self.socket: socket.socket | None = None
         self._active_traps = 0
         self._lock = threading.Lock()
+        self._connection_slots = threading.BoundedSemaphore(self.max_connections)
+
+    def _handle_client_with_slot(self, conn: socket.socket, addr: tuple[str, int]) -> None:
+        try:
+            self._handle_client(conn, addr)
+        finally:
+            self._connection_slots.release()
 
     def _emit_valkyrie_alert(self, record: dict[str, Any]) -> None:
         alert_url = os.environ.get("STORMRAVEN_ALERT_WEBHOOK", "").strip()
@@ -175,16 +184,37 @@ class Demogorgon:
                 self.socket.settimeout(0.5)
                 try:
                     conn, addr = self.socket.accept()
-                    t = threading.Thread(
-                        target=self._handle_client,
-                        args=(conn, addr),
-                        daemon=True,
-                    )
-                    t.start()
                 except socket.timeout:
                     continue
                 except OSError:
                     break
+
+                if not self._connection_slots.acquire(blocking=False):
+                    conn.close()
+                    continue
+
+                try:
+                    t = threading.Thread(
+                        target=self._handle_client_with_slot,
+                        args=(conn, addr),
+                        daemon=True,
+                    )
+                    t.start()
+                except RuntimeError as e:
+                    self._connection_slots.release()
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
+                    self.logger.write_event(
+                        "Demogorgon",
+                        "Trap Failure",
+                        "Core",
+                        f"Unable to start connection worker: {e}",
+                        dst_port=self.port,
+                        first_contact=False,
+                        valkyrie_alert=False,
+                    )
         except Exception as e:
             self.logger.write_event(
                 "Demogorgon",
@@ -256,6 +286,7 @@ class Demogorgon:
             "active": self.is_active,
             "port": self.port,
             "activeConnections": self._active_traps,
+            "maxConnections": self.max_connections,
             "algorithm": "Endlessh slow multi-line banner hold",
             "lineDelaySec": self.line_delay_sec,
             "maxHoldSec": self.max_hold_sec,
