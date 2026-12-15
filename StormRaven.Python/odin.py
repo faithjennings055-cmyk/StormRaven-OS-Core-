@@ -62,10 +62,10 @@ class Odin:
     def execute_command(self, raw_cmd):
         cmd_str = (raw_cmd or "telemetry").strip()
         lower = cmd_str.lower()
-        tel = self.hammer.get_telemetry()
-        autonomous = self.mind.think_autonomously(tel)
 
         if lower in ("telemetry", "status", "odin", "pantheon"):
+            tel = self.hammer.get_telemetry()
+            autonomous = self.mind.think_autonomously(tel)
             return {
                 "ok": True,
                 "pantheon": "STORMR_OS: LEVIATHAN CORE v5.0",
@@ -81,6 +81,7 @@ class Odin:
             }
 
         if lower in ("check_ip", "ip"):
+            tel = self.hammer.get_telemetry()
             plan = self.bridge.translate_command("check_ip")
             allowed = self.guard.audit(plan["cmd"])
             proc = os.popen(plan["cmd"]).read().strip() if allowed else "BLOCKED"
@@ -95,6 +96,7 @@ class Odin:
             }
 
         if lower in ("heimdall", "heimdall_scan", "audit"):
+            tel = self.hammer.get_telemetry()
             probes = [
                 {"cmd": "ip a", "safe": self.guard.audit("ip a")},
                 {"cmd": "uname -srm", "safe": self.guard.audit("uname -srm")},
@@ -111,6 +113,7 @@ class Odin:
             }
 
         if lower in ("demogorgon", "demogorgon_status", "lynn", "lynn_status"):
+            tel = self.hammer.get_telemetry()
             from demogorgon import get_demogorgon
             return {
                 "ok": True,
@@ -120,6 +123,8 @@ class Odin:
             }
 
         if lower in ("freya", "freya_think", "think"):
+            tel = self.hammer.get_telemetry()
+            autonomous = self.mind.think_autonomously(tel)
             chat_reply = self.mind.listen(cmd_str)
             return {
                 "ok": True,
@@ -155,6 +160,7 @@ class Odin:
                 "heimdallAudit": "BLOCKED",
                 "error": "Command rejected by Heimdall security policy."
             }
+        tel = self.hammer.get_telemetry()
         exec_cmd = (verdict["cmd"] if verdict["allowed"] and verdict["cmd"] else plan["cmd"])
         proc_out = self.hammer.strike_system(exec_cmd).get("output", "")
         return {

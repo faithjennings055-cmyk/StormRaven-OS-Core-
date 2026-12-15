@@ -1,20 +1,33 @@
 import subprocess
+import threading
+import time
 
 try:
     import psutil
 except ImportError:
     psutil = None
 
+
 class Thor:
+    _connection_cache_lock = threading.Lock()
+    _connection_cache_updated = 0.0
+    _connection_cache_value = 0
+    _connection_cache_ttl_sec = 2.0
+
     def get_telemetry(self):
         if psutil is None:
             return {"cpu": 0.0, "ram": 0.0, "connections": 0}
-        try:
-            conns = len(psutil.net_connections())
-        except Exception:
-            conns = 0
+        now = time.monotonic()
+        with self._connection_cache_lock:
+            if now - self._connection_cache_updated >= self._connection_cache_ttl_sec:
+                try:
+                    self.__class__._connection_cache_value = len(psutil.net_connections())
+                except Exception:
+                    self.__class__._connection_cache_value = 0
+                self.__class__._connection_cache_updated = now
+            conns = self._connection_cache_value
         return {
-            "cpu": psutil.cpu_percent(interval=0.1),
+            "cpu": psutil.cpu_percent(interval=None),
             "ram": psutil.virtual_memory().percent,
             "connections": conns
         }

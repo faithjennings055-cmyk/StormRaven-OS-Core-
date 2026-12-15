@@ -84,7 +84,7 @@ export function buildStatusPayload() {
     links: {
       hub: "https://stormravenoddities.com",
       mobileGateway: "http://127.0.0.1:8787",
-      isoDownload: "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso",
+      isoDownload: "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts",
       win11Installer: "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1",
       mobileInstaller: "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/scripts/install-mobile.sh",
     },

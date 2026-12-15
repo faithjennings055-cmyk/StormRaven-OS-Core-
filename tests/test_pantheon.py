@@ -57,6 +57,17 @@ class TestStormRavenPantheon(unittest.TestCase):
         self.assertTrue(audit_res["ok"])
         self.assertEqual(audit_res["status"], "SHIELD_ACTIVE")
 
+    def test_odin_rejects_unknown_intents_before_sampling_telemetry(self):
+        odin = Odin(quiet=True)
+
+        def unexpected_telemetry():
+            raise AssertionError("unknown intents should not sample host telemetry")
+
+        odin.hammer.get_telemetry = unexpected_telemetry
+        result = odin.execute_command("not-a-supported-command")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["heimdallAudit"], "NOT_REACHED")
+
 
 if __name__ == "__main__":
     unittest.main()

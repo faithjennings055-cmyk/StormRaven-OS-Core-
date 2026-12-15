@@ -234,7 +234,7 @@ class Freya:
         try:
             import psutil
             return {
-                "cpu": round(psutil.cpu_percent(interval=0.05), 1),
+                "cpu": round(psutil.cpu_percent(interval=None), 1),
                 "ram": round(psutil.virtual_memory().percent, 1),
                 "cores": psutil.cpu_count() or 1,
             }

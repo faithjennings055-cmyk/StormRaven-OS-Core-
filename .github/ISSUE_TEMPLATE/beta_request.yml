@@ -1,0 +1,36 @@
+name: Beta access request
+description: Request access to test StormRaven OS
+title: "[Beta] Access request"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Beta requests are reviewed manually; submitting a request does not reserve a slot or guarantee access.
+        This issue is public. Do not include passwords, private keys, payment details, or other sensitive information.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: What do you plan to test?
+      options:
+        - Ubuntu edition
+        - Windows edition
+        - Mobile companion
+        - More than one platform
+    validations:
+      required: true
+  - type: textarea
+    id: test_plan
+    attributes:
+      label: What would you like to test?
+      description: Include your device type and the kind of feedback you can provide. Do not include sensitive information.
+      placeholder: I would like to test...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Device and environment
+      description: Include model, CPU architecture, RAM, and relevant OS details if known.
+      placeholder: Device model, architecture, RAM...
+    validations:
+      required: false
