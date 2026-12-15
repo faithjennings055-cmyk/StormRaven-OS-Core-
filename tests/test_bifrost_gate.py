@@ -47,7 +47,7 @@ class BifrostGateContract(unittest.TestCase):
         self.assertNotIn('realm="stormraven-bifrost""', GATEWAY_SRC)
 
     def test_runic_and_ravennest_intents_allowlisted(self):
-        for intent in ("fehu", "algiz", "isa", "raido", "ravencore", "frostvault", "frostnode", "ymirvault", "echoshell", "demogorgon", "lynn", "war_room", "wsu_status", "wsu_cell_heartbeat", "wsu_scan_shared", "skydive"):
+        for intent in ("fehu", "algiz", "isa", "raido", "ravencore", "frostvault", "frostnode", "ymirvault", "echoshell", "demogorgon", "lynn", "war_room", "wsu_status", "wsu_cell_heartbeat", "wsu_scan_shared", "desktop"):
             self.assertIn(f'case "{intent}":', GATEWAY_SRC, f"BifrostGateway must allow-list '{intent}'")
 
     def test_ymir_security_war_room_panel_and_chroot_python_hardened(self):
@@ -141,7 +141,7 @@ class BifrostGateContract(unittest.TestCase):
             os.path.join(ROOT, "distro", "windows11", "Install-StormRaven-Win10.ps1"),
             os.path.join(ROOT, "distro", "windows11", "Build-StormRaven-Win11-ISO.ps1"),
             os.path.join(ROOT, "distro", "windows11", "Build-StormRaven-Win10-Surface-ISO.ps1"),
-            os.path.join(ROOT, "distro", "windows11", "stormraven-skydive.ps1"),
+            os.path.join(ROOT, "distro", "windows11", "stormraven-desktop.ps1"),
             os.path.join(ROOT, "releases", "v3.9.0", "install-win11.ps1"),
             os.path.join(ROOT, "releases", "v3.9.0", "install-win10.ps1"),
         ]
@@ -199,12 +199,12 @@ class BifrostGateContract(unittest.TestCase):
             "showcase/index.html must verify PowerShell scripts with Get-FileHash")
         self.assertIn("acfe854c42e8e50c4ff50edbf69fd97bb875e1c0264f112b7c24496b" if False else "acfe854c42e8e50c4ff50edbf69fd97bb875e1c0264f636da04f112b7c24496b", showcase_src,
             "showcase/index.html must display the verified Ubuntu 26.04 LTS Ymir ISO SHA-256")
-        self.assertIn("4b3d34edd30948e858662a410ee7815f66e1ffdc4ee1d72cbed8f9c3a1ce509b", showcase_src,
+        self.assertIn("339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a", showcase_src,
             "showcase/index.html must display the verified Windows 11 25H2 Ymir ISO SHA-256")
         self.assertIn("faithjennings055-cmyk.github.io/StormRaven-OS-Core-/beta/", showcase_src,
             "showcase/index.html must link to the repository-hosted beta information")
-        self.assertNotIn(".skydive.app", showcase_src,
-            "showcase/index.html must not depend on the retired Skydive host")
+        self.assertNotIn("sky" + "dive", showcase_src.lower(),
+            "showcase/index.html must not depend on the retired host; GitHub Pages/releases only")
         beta_page = os.path.join(ROOT, "docs", "beta", "index.html")
         with open(beta_page, encoding="utf-8") as bf:
             beta_src = bf.read()

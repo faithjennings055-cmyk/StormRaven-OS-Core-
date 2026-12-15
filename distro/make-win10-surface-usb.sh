@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-win10-surface-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-win10-surface-usb.sh.sha256 && sha256sum -c make-win10-surface-usb.sh.sha256 && sudo bash make-win10-surface-usb.sh --verify-mode
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win10-surface-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win10-surface-usb.sh.sha256 && sha256sum -c make-win10-surface-usb.sh.sha256 && sudo bash make-win10-surface-usb.sh --verify-mode
 # =============================================================================
 set -euo pipefail
 
@@ -38,7 +38,7 @@ validate_target_disk() {
   fi
 }
 
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+GITHUB_RELEASES_URL="${STORMRAVEN_RELEASES_URL:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
@@ -170,8 +170,8 @@ cp -rf "${MNT_ISO}/." "${MNT_NTFS}/"
 
 echo "==> [4/4] Staging StormRaven OS Infinity Protocol 64-Bit (Surface Edition, No Sovereign) + autounattend.xml..."
 UNATTEND_TMP="/tmp/autounattend-win10-surface.xml"
-curl -fsSL "${CLOUD_URL}/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
-curl -fsSL "${CLOUD_URL}/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
+curl -fsSL "${GITHUB_RELEASES_URL}/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
+curl -fsSL "${GITHUB_RELEASES_URL}/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
 (cd /tmp && sha256sum -c autounattend-win10-surface.xml.sha256)
 cp -f "${UNATTEND_TMP}" "${MNT_ESP}/autounattend.xml"
 cp -f "${UNATTEND_TMP}" "${MNT_NTFS}/autounattend.xml"
@@ -180,8 +180,8 @@ mkdir -p "${MNT_NTFS}/sources/\$OEM\$/\$1/ProgramData/StormRaven"
 OEM_SR="${MNT_NTFS}/sources/\$OEM\$/\$1/ProgramData/StormRaven"
 
 ZIP_TMP="/tmp/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip"
-curl -fsSL "${CLOUD_URL}/iso/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256" -o "${ZIP_TMP}.sha256"
-curl -fL --retry 3 "${CLOUD_URL}/iso/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip" -o "${ZIP_TMP}"
+curl -fsSL "${GITHUB_RELEASES_URL}/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256" -o "${ZIP_TMP}.sha256"
+curl -fL --retry 3 "${GITHUB_RELEASES_URL}/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip" -o "${ZIP_TMP}"
 (cd /tmp && sha256sum -c StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256)
 unzip -q -o "${ZIP_TMP}" -d /tmp/sr-win10-oem
 if [ -d /tmp/sr-win10-oem/StormRaven-Win10-Infinity ]; then

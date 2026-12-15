@@ -44,7 +44,7 @@ public partial class MainPage : ContentPage
 
     private async void OnSyncGateway(object? sender, EventArgs e)
     {
-        var baseUrl = (GatewayUrlEntry.Text ?? "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app").Trim().TrimEnd('/');
+        var baseUrl = (GatewayUrlEntry.Text ?? "http://127.0.0.1:8787").Trim().TrimEnd('/');
         try
         {
             GatewayOutputLabel.Text = $"Connecting to {baseUrl}/status…";
@@ -59,7 +59,7 @@ public partial class MainPage : ContentPage
 
     private async void OnRunOdinTelemetry(object? sender, EventArgs e)
     {
-        var baseUrl = (GatewayUrlEntry.Text ?? "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app").Trim().TrimEnd('/');
+        var baseUrl = (GatewayUrlEntry.Text ?? "http://127.0.0.1:8787").Trim().TrimEnd('/');
         try
         {
             GatewayOutputLabel.Text = "Running Odin Pantheon telemetry…";

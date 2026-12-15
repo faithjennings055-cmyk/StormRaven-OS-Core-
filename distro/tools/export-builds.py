@@ -23,7 +23,7 @@ Usage:
   ./export-builds.py --dry-run
   ./export-builds.py --out ./exports
   ./export-builds.py --out ./exports --bundle stormraven-fleet.tar.gz
-  ./export-builds.py --agent sugarplum        # just one
+  ./export-builds.py --agent github-releases # just one
   ./export-builds.py --include-large          # ISOs over 100 MiB too
 
 Exit codes:
@@ -46,12 +46,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# GitHub re-hosting: artifacts come from GitHub Releases; dynamic
+# services use the local gateway. No third-party agent hosts.
 DEFAULT_AGENTS = {
-    "sugarplum": "https://sugarplum-at-faith-s-workspace.skydive.app",
-    "echo": "https://echo-at-faith-s-workspace-2.skydive.app",
-    "echo-legacy": "https://echo-at-faith-s-workspace.skydive.app",
-    "tucker": "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app",
-    "sunray": "https://sunray-at-faith-s-workspace.skydive.app",
+    "github-releases": "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts",
+    "local-gateway": "http://127.0.0.1:8787",
 }
 
 # Probing these when an agent has no /inventory.json keeps it working today.

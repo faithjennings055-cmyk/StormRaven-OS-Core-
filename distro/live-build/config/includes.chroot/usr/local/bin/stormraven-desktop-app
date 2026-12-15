@@ -1,0 +1,10 @@
+#!/bin/sh
+# StormRaven desktop app launcher — GitHub-hosted UI + local gateway.
+set -eu
+PAGES_URL="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/"
+GATEWAY_URL="http://127.0.0.1:8787"
+case "${1:-open}" in
+  status) echo "pages=$PAGES_URL gateway=$GATEWAY_URL" ;;
+  open) xdg-open "$PAGES_URL" >/dev/null 2>&1 || echo "$PAGES_URL" ;;
+  *) echo "usage: stormraven-desktop-app [open|status]" >&2; exit 2 ;;
+esac

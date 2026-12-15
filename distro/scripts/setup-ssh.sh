@@ -5,7 +5,7 @@
 # ==============================================================================
 set -euo pipefail
 
-GATEWAY="https://sugarplum-at-faith-s-workspace.skydive.app"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
 SSH_PORT="${STORMRAVEN_SSH_PORT:-22}"
 KEY_NAME="${STORMRAVEN_SSH_KEY:-stormraven_ed25519}"
 SSH_DIR="${HOME}/.ssh"
@@ -23,7 +23,7 @@ echo "[*] StormRaven OS Hardened SSH Bootstrap (v3.9.0-Ymir)"
 # Install pure-Python RFC 8032 ssh-keygen polyfill if ssh-keygen binary is missing
 if ! command -v ssh-keygen >/dev/null 2>&1; then
   echo "[*] ssh-keygen binary not found — installing pure-Python RFC 8032 Ed25519 ssh-keygen..."
-  curl -fsSL "${GATEWAY}/ssh-keygen.py" -o "${HOME_BIN}/ssh-keygen"
+  curl -fsSL "${GITHUB_RAW_URL}/ssh-keygen.py" -o "${HOME_BIN}/ssh-keygen"
   chmod +x "${HOME_BIN}/ssh-keygen"
   cp "${HOME_BIN}/ssh-keygen" "${HOME}/ssh-keygen"
 fi

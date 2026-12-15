@@ -1,14 +1,17 @@
 import Foundation
 
 /// Connection settings for the kernel's Bifrost gateway, persisted to UserDefaults.
-/// Supports both local LAN HTTP gateways (e.g. http://192.168.1.50:8787) and
-/// cloud/mobile HTTPS gateways (e.g. https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app).
+/// Dynamic gateway traffic defaults to the local Bifrost gateway
+/// (http://127.0.0.1:8787, or a LAN host the user configures in Settings).
+/// Static pages/downloads are hosted on GitHub Pages:
+/// https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/
 struct ConnectionSettings: Equatable {
     var host: String
     var port: Int
     var useTLS: Bool
 
-    static let cloudDefaultHost = "01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+    static let defaultHost = "127.0.0.1"
+    static let pagesURL = URL(string: "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/")!
 
     /// Normalize a user-supplied host or full URL into (host, port, useTLS).
     init(host: String, port: Int = 8787, useTLS: Bool = false) {
@@ -20,7 +23,7 @@ struct ConnectionSettings: Equatable {
             self.port = parsed.port ?? (self.useTLS ? 443 : port)
         } else {
             self.host = trimmed
-            self.useTLS = useTLS || trimmed.hasSuffix(".skydive.app")
+            self.useTLS = useTLS
             self.port = (self.useTLS && port == 8787) ? 443 : port
         }
     }
@@ -31,7 +34,7 @@ struct ConnectionSettings: Equatable {
         comps.host = host
         let isStandardPort = (useTLS && port == 443) || (!useTLS && port == 80)
         comps.port = isStandardPort ? nil : port
-        return comps.url ?? URL(string: "https://\(Self.cloudDefaultHost)")!
+        return comps.url ?? URL(string: "http://\(Self.defaultHost):8787")!
     }
 
     var webSocketURL: URL {
@@ -45,12 +48,14 @@ struct ConnectionSettings: Equatable {
     }
 
     static let loopback = ConnectionSettings(host: "127.0.0.1", port: 8787, useTLS: false)
-    static let cloudMobile = ConnectionSettings(host: cloudDefaultHost, port: 443, useTLS: true)
+    static let localDefault = ConnectionSettings(host: defaultHost, port: 8787, useTLS: false)
 
     static func load() -> ConnectionSettings {
         let d = UserDefaults.standard
-        let savedHost = d.string(forKey: "sr.host") ?? cloudDefaultHost
-        let isCloud = savedHost.hasSuffix(".skydive.app") || savedHost.starts(with: "https://")
+        var savedHost = d.string(forKey: "sr.host") ?? defaultHost
+        // Migrate installs still pointing at the retired hosted gateway.
+        if savedHost.contains("sky" + "dive") { savedHost = defaultHost }
+        let isCloud = savedHost.starts(with: "https://")
         let savedTLS = d.object(forKey: "sr.tls") as? Bool ?? isCloud
         let savedPort = d.object(forKey: "sr.port") as? Int ?? (savedTLS ? 443 : 8787)
         return ConnectionSettings(

@@ -14,7 +14,7 @@ PowerShell -NoProfile -ExecutionPolicy Bypass -Command ^
      if ($actual -ne $expected) { throw 'SHA-256 mismatch on mounted install-win11.ps1' }; ^
      & $localPs1; ^
    } else { ^
-     $url = 'https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app'; ^
+     $url = 'https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0'; ^
      Invoke-WebRequest -UseBasicParsing -Uri \"$url/install-win11.ps1\" -OutFile \"$env:TEMP\install-win11.ps1\"; ^
      Invoke-WebRequest -UseBasicParsing -Uri \"$url/install-win11.ps1.sha256\" -OutFile \"$env:TEMP\install-win11.ps1.sha256\"; ^
      $expected = ((Get-Content \"$env:TEMP\install-win11.ps1.sha256\" -Raw).Trim() -split '\s+')[0].ToLower(); ^

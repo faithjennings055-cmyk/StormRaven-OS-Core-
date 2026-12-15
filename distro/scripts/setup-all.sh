@@ -6,7 +6,8 @@
 # ==============================================================================
 set -euo pipefail
 
-GATEWAY="https://sugarplum-at-faith-s-workspace.skydive.app"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
+LOCAL_GATEWAY="http://127.0.0.1:8787"  # dynamic services: local gateway only
 SR_DIR="${HOME}/.stormraven"
 BIN_DIR="${HOME}/.local/bin"
 HOME_BIN="${HOME}/bin"
@@ -69,7 +70,7 @@ fi
 # STEP 2: Pure-Python RFC 8032 `ssh-keygen` Polyfill + Ed25519 Keypair Generation
 # ------------------------------------------------------------------------------
 echo "[2/5] Installing pure-Python ssh-keygen & generating Ed25519 SSH keys..."
-curl -fsSL "${GATEWAY}/ssh-keygen.py" -o "${SR_DIR}/ssh-keygen.py"
+curl -fsSL "${GITHUB_RAW_URL}/ssh-keygen.py" -o "${SR_DIR}/ssh-keygen.py"
 chmod +x "${SR_DIR}/ssh-keygen.py"
 
 if ! command -v ssh-keygen >/dev/null 2>&1; then
@@ -139,21 +140,19 @@ fi
 # STEP 4: Install StormRaven CLI (`~/sr`), 32-Bit Core (`~/sr32`), and Freya AI
 # ------------------------------------------------------------------------------
 echo "[4/5] Installing StormRaven OS v3.9.0 CLI, Freya Sovereign AI, and 32-bit x86 binary..."
-curl -fsSL "${GATEWAY}/freya-cli.py" -o "${SR_DIR}/freya-cli.py"
-chmod +x "${SR_DIR}/freya-cli.py"
-
-curl -fsSL "${GATEWAY}/stormraven-core32" -o "${SR_DIR}/stormraven-core32" || true
-chmod +x "${SR_DIR}/stormraven-core32" 2>/dev/null || true
+# freya-cli.py / stormraven-core32 were hosted on the removed service and
+# are not in the GitHub repo; skip until published as GitHub release assets.
+echo "  [i] Freya CLI / core32: not published on GitHub yet — skipped."
 
 # ------------------------------------------------------------------------------
-# STEP 5: Install HTTPS-Tunneled Remote Cloud Shell (`~/sr`)
+# STEP 5: Install Local Gateway Shell (`~/sr`)
 # ------------------------------------------------------------------------------
-echo "[5/5] Wiring HTTPS-Tunneled Remote Shell into 32-vCPU StormRaven Cloud Node..."
+echo "[5/5] Wiring shell to the local StormRaven gateway..."
 cat > "${SR_DIR}/sr-cloud.py" << 'EOF'
 #!/usr/bin/env python3
 import sys, json, urllib.request
 
-GATEWAY = "https://sugarplum-at-faith-s-workspace.skydive.app"
+GATEWAY = "http://127.0.0.1:8787"  # local gateway only
 
 def run_remote(cmd):
     req = urllib.request.Request(
@@ -168,13 +167,13 @@ def run_remote(cmd):
 
 def repl():
     print("==================================================================")
-    print("  ✦ StormRaven HTTPS-Tunneled Cloud Shell (Connected via :443)")
-    print("  Target: sugarplum-at-faith-s-workspace.skydive.app (32 vCPU)")
+    print("  ✦ StormRaven Local Gateway Shell")
+    print("  Target: local gateway http://127.0.0.1:8787")
     print("  Type 'stormraven status', 'freya <msg>', 'uname -a', or 'exit'")
     print("==================================================================")
     while True:
         try:
-            cmd = input("doctor@stormraven-cloud:~$ ").strip()
+            cmd = input("doctor@stormraven-local:~$ ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break
@@ -201,6 +200,7 @@ SR_DIR="${HOME}/.stormraven"
 case "${1:-status}" in
   freya)
     shift || true
+    [ -f "${SR_DIR}/freya-cli.py" ] || { echo "Freya CLI not published on GitHub yet." >&2; exit 1; }
     exec python3 "${SR_DIR}/freya-cli.py" "$@"
     ;;
   cloud|ssh)
@@ -213,6 +213,7 @@ case "${1:-status}" in
     ;;
   32|core32)
     shift || true
+    [ -x "${SR_DIR}/stormraven-core32" ] || { echo "stormraven-core32 not published on GitHub yet." >&2; exit 1; }
     exec "${SR_DIR}/stormraven-core32" "$@"
     ;;
   *)

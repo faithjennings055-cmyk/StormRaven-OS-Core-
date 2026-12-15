@@ -4,7 +4,7 @@
     StormRaven OS: Infinity Protocol v3.9.0 — 64-Bit Windows 10 Surface Tablet/PC Edition Installer (No Sovereign)
 .DESCRIPTION
     One-command PowerShell installer for 64-bit Windows 10 (Surface Tablet/PC & Desktop — Sovereign-Free):
-      Invoke-WebRequest -Uri "https://echo-at-faith-s-workspace.skydive.app/install-win10.ps1" -OutFile "install-win10.ps1"; Invoke-WebRequest -Uri "https://echo-at-faith-s-workspace.skydive.app/install-win10.ps1.sha256" -OutFile "install-win10.ps1.sha256"; $exp=((Get-Content .\install-win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\install-win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-win10.ps1 } else { throw "SHA-256 mismatch" }
+      Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win10.ps1" -OutFile "install-win10.ps1"; Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win10.ps1.sha256" -OutFile "install-win10.ps1.sha256"; $exp=((Get-Content .\install-win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\install-win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-win10.ps1 } else { throw "SHA-256 mismatch" }
     Installs:
       1. 64-Bit (x64) Architecture Gate (refuses 32-bit/ARM non-x64 environments cleanly)
       2. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
@@ -22,7 +22,7 @@ if (-not [Environment]::Is64BitOperatingSystem) {
     exit 1
 }
 
-$CloudUrl       = if ($env:STORMRAVEN_GATEWAY_URL) { $env:STORMRAVEN_GATEWAY_URL } else { "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app" }
+$CloudUrl       = if ($env:STORMRAVEN_GATEWAY_URL) { $env:STORMRAVEN_GATEWAY_URL } else { "http://127.0.0.1:8787" }  # dynamic services: local gateway only
 $StormRavenRoot = "$env:ProgramData\StormRaven"
 $BinDir         = "$StormRavenRoot\bin"
 $PythonDir      = "$StormRavenRoot\python"
@@ -57,7 +57,7 @@ Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColo
 
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ZipUrl  = "$CloudUrl/iso/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win10-x64-Bundle.zip"
 $ShaPath = "$ZipPath.sha256"

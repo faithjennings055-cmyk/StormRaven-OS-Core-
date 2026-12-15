@@ -12,11 +12,14 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-chromebook.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-chromebook.sh.sha256 && sha256sum -c install-chromebook.sh.sha256 && bash install-chromebook.sh
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/install-chromebook.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/install-chromebook.sh.sha256 && sha256sum -c install-chromebook.sh.sha256 && bash install-chromebook.sh
 # =============================================================================
 set -euo pipefail
 
-BASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+GITHUB_RELEASES_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
+LOCAL_GATEWAY="http://127.0.0.1:8787"  # dynamic services: local gateway only
+BASE_URL="$LOCAL_GATEWAY"
 MODE="${1:-both}"
 
 if [ "${MODE}" = "--verify-mode" ] || [ "${MODE}" = "verify-mode" ]; then
@@ -135,7 +138,7 @@ stage_usb_image() {
 
   echo "==> [2/3] Downloading & verifying $ISO_NAME in $OUT_DIR ..."
   cd "$OUT_DIR"
-  curl -fsSL -o "$ISO_NAME.sha256" "$BASE_URL/iso/$ISO_NAME.sha256"
+  curl -fsSL -o "$ISO_NAME.sha256" "$GITHUB_RELEASES_URL/$ISO_NAME.sha256"
   EXPECTED_SHA="$(awk '{print $1}' "$ISO_NAME.sha256")"
 
   NEED_DL=1
@@ -148,7 +151,7 @@ stage_usb_image() {
   fi
 
   if [ "$NEED_DL" -eq 1 ]; then
-    curl -fL --retry 3 -o "$ISO_NAME" "$BASE_URL/iso/$ISO_NAME"
+    curl -fL --retry 3 -o "$ISO_NAME" "$GITHUB_RELEASES_URL/$ISO_NAME"
   fi
   sha256sum -c "$ISO_NAME.sha256"
   cp -f "$ISO_NAME" "$BIN_NAME" 2>/dev/null || true
@@ -182,8 +185,8 @@ install_on_chromebook() {
 
   echo "==> [1/3] Downloading & verifying stormraven-os_3.9.0_amd64.deb..."
   cd /tmp
-  curl -fsSL "$BASE_URL/iso/stormraven-os_3.9.0_amd64.deb" -o stormraven-os.deb
-  curl -fsSL "$BASE_URL/iso/stormraven-os_3.9.0_amd64.deb.sha256" -o stormraven-os.deb.sha256
+  curl -fsSL "$GITHUB_RELEASES_URL/stormraven-os_3.9.0_amd64.deb" -o stormraven-os.deb
+  curl -fsSL "$GITHUB_RELEASES_URL/stormraven-os_3.9.0_amd64.deb.sha256" -o stormraven-os.deb.sha256
   sed -i 's|stormraven-os_3.9.0_amd64.deb|stormraven-os.deb|g' stormraven-os.deb.sha256
   sha256sum -c stormraven-os.deb.sha256
 
@@ -195,7 +198,10 @@ install_on_chromebook() {
   # Write pure-Bash StormRaven CLI (`stormraven` & `freya`) that works even when python3 is absent
   cat > "$BIN_DEST/stormraven" <<'SRCLI'
 #!/usr/bin/env bash
-BASE_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+GITHUB_RELEASES_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
+LOCAL_GATEWAY="http://127.0.0.1:8787"  # dynamic services: local gateway only
+BASE_URL="$LOCAL_GATEWAY"
 CMD="${1:-status}"
 shift 2>/dev/null || true
 case "$CMD" in
@@ -261,8 +267,8 @@ SRCLI
   export PATH="$BIN_DEST:$HOME/.stormraven-os/bin:$PATH"
 
   # Set up SSH keypair + Mesh registration (zero python3 / zero sudo required)
-  curl -fsSLO "$BASE_URL/setup-ssh.sh"
-  curl -fsSLO "$BASE_URL/setup-ssh.sh.sha256"
+  curl -fsSLO "$GITHUB_RAW_URL/setup-ssh.sh"
+  curl -fsSLO "$GITHUB_RAW_URL/setup-ssh.sh.sha256"
   sha256sum -c setup-ssh.sh.sha256
   bash setup-ssh.sh || true
 }

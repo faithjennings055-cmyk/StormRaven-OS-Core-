@@ -25,8 +25,8 @@ WIM_OVERLAY="${WORK_DIR}/wim_overlay"
 OUT_ISO="${1:-${REPO_DIR}/StormRavenOS-Win11-Ymir-v3.9.0-amd64.iso}"
 
 WIN11_MS_URL="https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso"
-CLOUD_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
-BUNDLE_URL="${CLOUD_URL}/iso/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+GITHUB_RELEASES_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
+BUNDLE_URL="${GITHUB_RELEASES_URL}/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 BUNDLE_SHA_URL="${BUNDLE_URL}.sha256"
 
 echo "======================================================================="

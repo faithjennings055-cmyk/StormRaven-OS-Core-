@@ -4,7 +4,8 @@
 # Zero-Trust Standard: Works seamlessly in rootless iOS /sandbox shells AND full Ubuntu/Debian hosts.
 set -euo pipefail
 
-BASE_URL="https://echo-at-faith-s-workspace.skydive.app"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
+LOCAL_GATEWAY="http://127.0.0.1:8787"  # dynamic services: local gateway only
 SSH_USER="${SUDO_USER:-${USER:-$(whoami 2>/dev/null || echo stormraven)}}"
 USER_HOME="${HOME:-$(pwd)}"
 if command -v getent >/dev/null 2>&1; then
@@ -36,7 +37,7 @@ fi
 # Install pure-Python RFC 8032 Ed25519 ssh-keygen shim if native ssh-keygen is missing (e.g. iOS DevBox /sandbox $)
 if ! command -v ssh-keygen >/dev/null 2>&1; then
   echo "[StormRaven SSH] Native ssh-keygen not found; installing pure-Python OpenSSH Ed25519 ssh-keygen..."
-  curl -fsSL "$BASE_URL/ssh-keygen" -o "$BIN_DIR/ssh-keygen"
+  curl -fsSL "$GITHUB_RAW_URL/ssh-keygen.py" -o "$BIN_DIR/ssh-keygen"
   chmod 755 "$BIN_DIR/ssh-keygen"
   cp "$BIN_DIR/ssh-keygen" "$USER_HOME/ssh-keygen" 2>/dev/null || true
   if [[ -w /usr/local/bin ]] 2>/dev/null; then
@@ -61,7 +62,7 @@ fi
 cat << 'SR_EOF' > "$USER_HOME/sr"
 #!/usr/bin/env bash
 CMD="${1:-odin}"
-curl -fsSL -X POST "https://echo-at-faith-s-workspace.skydive.app/terminal/exec" \
+curl -fsSL -X POST "http://127.0.0.1:8787/terminal/exec" \
   -H "Content-Type: application/json" \
   -d "{\"command\":\"$CMD\"}"
 echo ""

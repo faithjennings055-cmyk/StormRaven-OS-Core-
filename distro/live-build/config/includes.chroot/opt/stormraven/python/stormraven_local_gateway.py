@@ -253,9 +253,9 @@ def handle_command_dict(body_dict):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-attest", "enroll"), "telemetry": tel}
     elif norm in ("dockur", "dockur_status", "vm_dockur", "container_windows"):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-vm", "dockur-status"), "telemetry": tel}
-    elif norm in ("skydive", "skydive_status", "skydive_launch"):
-        mode_arg = "gui" if norm == "skydive_launch" else "status"
-        res = {"timeUtc": now_iso, **run_cli_json("stormraven-skydive-app", mode_arg), "telemetry": tel}
+    elif norm in ("github", "github_status"):
+        # GitHub re-hosting; dynamic services use the local gateway.
+        res = {"timeUtc": now_iso, "hosting": "github", "releases": "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases", "pages": "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/", "localGateway": "http://127.0.0.1:8787", "telemetry": tel}
     elif norm in ("vpn_status", "odin_vpn_status", "vpn_connect", "odin_vpn_connect", "vpn_disconnect", "odin_vpn_disconnect"):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-vpn", "status"), "telemetry": tel}
     elif norm in ("vm_status", "odin_vm_status"):
