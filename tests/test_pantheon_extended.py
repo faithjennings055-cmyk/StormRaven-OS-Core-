@@ -66,7 +66,7 @@ class TestPantheonExtended(unittest.TestCase):
         mock_file().write.assert_called()
 
     @patch("os.path.exists")
-    @patch("builtins.open", new_callable=unittest.mock.mock_open, read_data='{"ts": "2026-10-30T12:00:00", "count": 5}\\n')
+    @patch("builtins.open", new_callable=unittest.mock.mock_open, read_data='{"ts": "2026-10-30T12:00:00", "count": 5}\n')
     def test_void_viz_render(self, mock_file, mock_exists):
         mock_exists.return_value = True
         # Test that render doesn't crash with valid data

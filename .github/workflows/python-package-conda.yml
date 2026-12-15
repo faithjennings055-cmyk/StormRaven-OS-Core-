@@ -23,3 +23,25 @@ jobs:
     - name: Run unit & contract tests
       run: |
         python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  build-webapp:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: webapp/package-lock.json
+    - name: Install web dependencies
+      working-directory: webapp
+      run: npm ci
+    - name: Audit web dependencies
+      working-directory: webapp
+      run: npm audit
+    - name: Build web app
+      env:
+        BETTER_AUTH_SECRET: ci-only-build-secret-not-for-deployment-00000000
+        BETTER_AUTH_URL: http://localhost:3000
+      working-directory: webapp
+      run: npm run build

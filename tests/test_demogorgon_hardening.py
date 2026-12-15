@@ -298,6 +298,7 @@ class DemogorgonAndHardeningContract(unittest.TestCase):
             env = os.environ.copy()
             env["STORMRAVEN_WSU_DIR"] = os.path.join(tmp, "wsu")
             env["STORMRAVEN_VOID_DIR"] = os.path.join(tmp, "void")
+            env["STORMRAVEN_LUCI_KEY_FILE"] = os.path.join(tmp, "wsu", "Luci.key")
             env["DRY_RUN"] = "1"
             # 1. Heartbeat auto-generates per-install Luci.key and passes verify-ipc
             hb = subprocess.run(["/bin/bash", wsu_path, "cell", "heartbeat"], env=env, capture_output=True, text=True, check=True)

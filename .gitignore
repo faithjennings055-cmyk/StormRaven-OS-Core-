@@ -21,3 +21,4 @@ __pycache__/
 # distro/live-build/config/includes.chroot payload is intentional and stays tracked.
 .venv/
 .next/
+*.tsbuildinfo
