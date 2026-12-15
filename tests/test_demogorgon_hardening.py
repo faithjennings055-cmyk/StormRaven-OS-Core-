@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ("StormRaven.Python", "Python"):
@@ -118,6 +119,16 @@ class DemogorgonAndHardeningContract(unittest.TestCase):
                 lines = [json.loads(line) for line in jf if line.strip()]
             self.assertEqual(len(lines), 2)
             self.assertEqual(lines[0]["srcIp"], "203.0.113.77")
+
+    def test_loki_keeps_primary_logging_when_optional_shadow_path_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("loki.LOG_DIR", "/proc/stormraven-shadow-logs"):
+                logger = Loki(log_dir=tmp, db_path=os.path.join(tmp, "demogorgon.db"))
+
+            self.assertIsNone(logger.shadow_jsonl_path)
+            logger.write_event("Demogorgon", "Trap Activated", "Core")
+            with open(logger.jsonl_path, encoding="utf-8") as log_file:
+                self.assertEqual(len(log_file.readlines()), 1)
 
     def test_demogorgon_endlessh_hold_and_logging(self):
         with tempfile.TemporaryDirectory() as tmp:

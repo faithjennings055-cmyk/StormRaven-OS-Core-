@@ -59,14 +59,24 @@ class Loki:
         self.shadow_jsonl_path = os.path.join(LOG_DIR, "demogorgon_events.jsonl")
         self.db_path = db_path or _resolve_sqlite_path(self.raven_dir)
         self._init_db()
-        for path in (self.jsonl_path, self.shadow_jsonl_path):
-            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            with open(path, "a", encoding="utf-8"):
+        os.makedirs(os.path.dirname(self.jsonl_path) or ".", exist_ok=True)
+        with open(self.jsonl_path, "a", encoding="utf-8"):
+            pass
+        try:
+            os.chmod(self.jsonl_path, 0o666)
+        except OSError:
+            pass
+
+        try:
+            os.makedirs(os.path.dirname(self.shadow_jsonl_path) or ".", exist_ok=True)
+            with open(self.shadow_jsonl_path, "a", encoding="utf-8"):
                 pass
             try:
-                os.chmod(path, 0o666)
+                os.chmod(self.shadow_jsonl_path, 0o666)
             except OSError:
                 pass
+        except OSError:
+            self.shadow_jsonl_path = None
 
     def _init_db(self) -> None:
         try:
@@ -206,7 +216,10 @@ class Loki:
         }
 
         line = json.dumps(record) + "\n"
-        for path in (self.jsonl_path, self.shadow_jsonl_path):
+        paths = (self.jsonl_path,)
+        if self.shadow_jsonl_path is not None:
+            paths += (self.shadow_jsonl_path,)
+        for path in paths:
             try:
                 os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
                 with open(path, "a", encoding="utf-8") as f:
