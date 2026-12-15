@@ -1,0 +1,162 @@
+{
+  "orchestrator": "zulu",
+  "agents": [
+    {
+      "id": "asgard",
+      "realm": "Asgard",
+      "owner": "Odin + Heimdall",
+      "role": "Kernel core, keys, highest privilege",
+      "support_scope": "boot failure, verified boot, module signing, kernel panic, root of trust",
+      "keywords": [
+        "boot",
+        "kernel",
+        "panic",
+        "secure",
+        "boot",
+        "module",
+        "sign",
+        "key",
+        "asgard"
+      ],
+      "spec": "agents/realms/asgard.md"
+    },
+    {
+      "id": "midgard",
+      "realm": "Midgard",
+      "owner": "Thor",
+      "role": "User-space volatile RAM tmpfs",
+      "support_scope": "live session, overlay full, apps not persisting, clock/apt, networking in live USB",
+      "keywords": [
+        "live",
+        "usb",
+        "overlay",
+        "tmpfs",
+        "persist",
+        "wifi",
+        "apt",
+        "clock",
+        "midgard",
+        "install"
+      ],
+      "spec": "agents/realms/midgard.md"
+    },
+    {
+      "id": "alfheim",
+      "realm": "Alfheim",
+      "owner": "Freya",
+      "role": "Trusted persistent source repo, edge UI",
+      "support_scope": "UI bugs, palette, webapp, GitHub Pages, downloads page",
+      "keywords": [
+        "ui",
+        "webapp",
+        "pages",
+        "download",
+        "alfheim",
+        "interface",
+        "theme"
+      ],
+      "spec": "agents/realms/alfheim.md"
+    },
+    {
+      "id": "svartalfheim",
+      "realm": "Svartalfheim",
+      "owner": "Bifrost + J\u00f6rmungandr",
+      "role": "Drivers, block adapters, build artifacts",
+      "support_scope": "drivers, USB flashing, disk target selection, ISO build",
+      "keywords": [
+        "driver",
+        "usb",
+        "flash",
+        "iso",
+        "disk",
+        "svartalfheim",
+        "build",
+        "artifact"
+      ],
+      "spec": "agents/realms/svartalfheim.md"
+    },
+    {
+      "id": "jotunheim",
+      "realm": "Jotunheim",
+      "owner": "Loki + Muninn",
+      "role": "Immutable chronological logs, network topology",
+      "support_scope": "logs, audit trail, telemetry gaps, network map",
+      "keywords": [
+        "log",
+        "audit",
+        "telemetry",
+        "network",
+        "jotunheim",
+        "history"
+      ],
+      "spec": "agents/realms/jotunheim.md"
+    },
+    {
+      "id": "niflheim",
+      "realm": "Niflheim",
+      "owner": "Mjolnir + Freyja",
+      "role": "Encrypted archival cold storage, Soul-Bind vault",
+      "support_scope": "backup, restore, Soul-Bind verify, vault unlock",
+      "keywords": [
+        "backup",
+        "restore",
+        "vault",
+        "soul-bind",
+        "niflheim",
+        "archive",
+        "encrypt"
+      ],
+      "spec": "agents/realms/niflheim.md"
+    },
+    {
+      "id": "vanaheim",
+      "realm": "Vanaheim",
+      "owner": "Hella",
+      "role": "Clock, cron, telemetry scheduling",
+      "support_scope": "scheduled jobs, clock drift, timers, updates",
+      "keywords": [
+        "cron",
+        "schedule",
+        "clock",
+        "timer",
+        "vanaheim",
+        "update"
+      ],
+      "spec": "agents/realms/vanaheim.md"
+    },
+    {
+      "id": "muspelheim",
+      "realm": "Muspelheim",
+      "owner": "Thor + Stormbreaker",
+      "role": "Compute, shader, thermal/load",
+      "support_scope": "performance, thermals, GPU, load, crashes under load",
+      "keywords": [
+        "slow",
+        "thermal",
+        "gpu",
+        "load",
+        "performance",
+        "muspelheim",
+        "crash"
+      ],
+      "spec": "agents/realms/muspelheim.md"
+    },
+    {
+      "id": "helheim",
+      "realm": "Helheim",
+      "owner": "Heimdall + Heketa",
+      "role": "Quarantine sinkhole, hostile processes",
+      "support_scope": "malware suspicion, quarantine, CVE alerts, suspicious process",
+      "keywords": [
+        "malware",
+        "quarantine",
+        "cve",
+        "suspicious",
+        "helheim",
+        "security",
+        "virus"
+      ],
+      "spec": "agents/realms/helheim.md"
+    }
+  ]
+}
