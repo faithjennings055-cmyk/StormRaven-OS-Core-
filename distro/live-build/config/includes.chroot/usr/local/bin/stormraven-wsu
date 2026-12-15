@@ -30,12 +30,18 @@ mkdir -p "${WSU_BASE}/prefix" "${WSU_BASE}/c_drive" "${SHARED_DIR}" "${HELHEIM_D
 touch "${NONCE_FILE}" 2>/dev/null || true
 
 ensure_luci_key() {
-  for kp in "${LUCI_KEY_FILE}" "/etc/stormraven/Luci.key" "${HOME:-/tmp}/.stormraven_luci.key"; do
-    if [ -s "${kp}" ]; then
-      echo "${kp}"
-      return 0
-    fi
-  done
+  if [ -s "${LUCI_KEY_FILE}" ]; then
+    echo "${LUCI_KEY_FILE}"
+    return 0
+  fi
+  if [ -z "${STORMRAVEN_LUCI_KEY_FILE:-}" ]; then
+    for kp in "/etc/stormraven/Luci.key" "${HOME:-/tmp}/.stormraven_luci.key"; do
+      if [ -s "${kp}" ]; then
+        echo "${kp}"
+        return 0
+      fi
+    done
+  fi
   mkdir -p "$(dirname "${LUCI_KEY_FILE}")" 2>/dev/null || true
   python3 -c 'import secrets; print("sr-luci-v4-" + secrets.token_hex(32))' > "${LUCI_KEY_FILE}"
   chmod 0600 "${LUCI_KEY_FILE}" 2>/dev/null || true

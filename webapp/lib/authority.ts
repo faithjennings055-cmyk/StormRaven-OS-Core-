@@ -1,9 +1,8 @@
 import crypto from "node:crypto"
+import { getAuthSecret } from "@/lib/auth-secret"
 
 // Minimal HS256 JWT implementation for the "authority token" issued after the
 // time-gated TOTP handshake. Signed with BETTER_AUTH_SECRET.
-
-const SECRET = process.env.BETTER_AUTH_SECRET ?? "insecure-dev-secret"
 
 function b64url(input: Buffer | string): string {
   return Buffer.from(input)
@@ -18,7 +17,7 @@ function b64urlJson(obj: unknown): string {
 }
 
 function sign(data: string): string {
-  return b64url(crypto.createHmac("sha256", SECRET).update(data).digest())
+  return b64url(crypto.createHmac("sha256", getAuthSecret()).update(data).digest())
 }
 
 export type AuthorityClaims = {

@@ -12,6 +12,13 @@ import { REALM_TOKENS, type RealmId } from "@/lib/realms"
 export default function RealmsView() {
   const [activeRealm, setActiveRealm] = useState<RealmId>('asgard')
   const telemetry = useSelector((s: RootState) => s.telemetry)
+  const daemonMetrics = Object.values(telemetry.daemons)
+  const cpu = daemonMetrics.length
+    ? Math.round(daemonMetrics.reduce((total, daemon) => total + daemon.cpu, 0) / daemonMetrics.length)
+    : 0
+  const ram = daemonMetrics.length
+    ? Math.round(daemonMetrics.reduce((total, daemon) => total + daemon.mem, 0) / daemonMetrics.length)
+    : 0
 
   const realms = [
     { id: 'asgard' as const, icon: Shield },
@@ -127,8 +134,8 @@ export default function RealmsView() {
           {activeRealm === 'vanaheim' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { label: 'CPU Saturation', val: `${telemetry?.cpu ?? 14}%` },
-                { label: 'RAM Pressure', val: `${telemetry?.ram ?? 38}%` },
+                { label: 'CPU Saturation', val: `${cpu}%` },
+                { label: 'RAM Pressure', val: `${ram}%` },
                 { label: 'Matrix Stability', val: '99.98%' },
               ].map(metric => (
                 <div key={metric.label} className="p-4 rounded-lg bg-black/40 border border-border text-center">

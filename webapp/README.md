@@ -48,20 +48,27 @@ The Next.js app lives here:
 
 ### Prerequisites
 
-- Node.js 18+ and `pnpm`
+- Node.js 22 and npm
 
 ### Quick Start
 
 ```bash
+# Configure local authentication and PostgreSQL
+cp .env.example .env.local
+# Set BETTER_AUTH_SECRET, BETTER_AUTH_URL, and DATABASE_URL in .env.local
+
 # Install dependencies
-pnpm install
+npm ci
 
 # Run the dev server
-pnpm dev
+npm run dev
 
 # Build for production
-pnpm build && pnpm start
+npm run build && npm start
 ```
+
+`BETTER_AUTH_SECRET` and `DATABASE_URL` are required for authentication requests
+outside development. Generate a unique secret with `openssl rand -base64 32`.
 
 The dashboard connects to the Bifröst WebSocket gateway exposed by `StormRaven.Kernel`.
 
