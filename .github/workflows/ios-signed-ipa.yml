@@ -27,7 +27,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout StormRaven-OS-Core-
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Select Xcode
         run: |
