@@ -1,0 +1,5 @@
+#!/bin/sh
+# StormRaven 32-bit core launcher: starts the local gateway under python3.
+set -eu
+exec python3 "$(dirname "$0")/../StormRaven.Python/stormraven_local_gateway.py" "$@" 2>/dev/null || \
+  exec python3 /opt/stormraven/python/stormraven_local_gateway.py "$@"

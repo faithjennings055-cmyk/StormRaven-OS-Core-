@@ -233,10 +233,10 @@ cp "${WORK_DIR}/main.py" "${HOME}/main.py" 2>/dev/null || true
 echo "[4/5] Installing ~/sr CLI, Freya AI, and Local Gateway Shell..."
 # freya-cli.py was hosted on the removed service and is not in the GitHub
 # repo; skip until published as a GitHub release asset.
-echo "  [i] Freya CLI: not published on GitHub yet — skipped." # curl -fsSL freya-cli.py
+curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py -o "${SR_DIR}/freya-cli.py" && curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py.sha256 -o "${SR_DIR}/freya-cli.py.sha256" && (cd "${SR_DIR}" && sha256sum -c freya-cli.py.sha256)
 chmod +x "${SR_DIR}/freya-cli.py" 2>/dev/null || true
 
-# stormraven-core32: not published on GitHub yet — skipped.
+curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32 -o "${SR_DIR}/stormraven-core32" && curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32.sha256 -o "${SR_DIR}/stormraven-core32.sha256" && (cd "${SR_DIR}" && sha256sum -c stormraven-core32.sha256)
 chmod +x "${SR_DIR}/stormraven-core32" 2>/dev/null || true
 
 cat > "${SR_DIR}/sr-cloud.py" << 'EOF'
