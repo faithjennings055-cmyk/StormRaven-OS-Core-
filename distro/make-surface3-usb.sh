@@ -16,6 +16,28 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Target-disk validation (standalone copy; scripts ship individually) ---
+ALLOW_INTERNAL="${ALLOW_INTERNAL:-0}"
+for _sr_arg in "$@"; do
+  [ "${_sr_arg}" = "--allow-internal" ] && ALLOW_INTERNAL=1
+done
+validate_target_disk() {
+  _sr_dev="$1"
+  if [ ! -b "${_sr_dev}" ]; then
+    echo "ERROR: ${_sr_dev} is not a valid block device." >&2; exit 1
+  fi
+  _sr_type="$(lsblk -dno TYPE "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${_sr_type}" != "disk" ]; then
+    echo "ERROR: ${_sr_dev} is a '${_sr_type:-unknown}', not a whole disk. Pass the disk (e.g. /dev/sdb), not a partition (/dev/sdb1)." >&2; exit 1
+  fi
+  _sr_tran="$(lsblk -dno TRAN "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  _sr_rm="$(lsblk -dno RM "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${ALLOW_INTERNAL}" != "1" ] && [ "${_sr_tran}" != "usb" ] && [ "${_sr_rm}" != "1" ]; then
+    echo "ERROR: ${_sr_dev} is not USB/removable (TRAN=${_sr_tran:-none} RM=${_sr_rm:-0}). Refusing to wipe a possible internal drive." >&2
+    echo "       If this really is the target, re-run with --allow-internal." >&2; exit 1
+  fi
+}
+
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
   echo " * CORE #108 VERIFY-MODE: DETECTED DRIVES (MODEL · SERIAL · LABELS)"
@@ -69,6 +91,10 @@ while [ $# -gt 0 ]; do
       CONFIRM_FLAG=1
       shift
       ;;
+    --allow-internal)
+      ALLOW_INTERNAL=1
+      shift
+      ;;
     *)
       if [ -z "${USB_DEV}" ]; then
         USB_DEV="$1"
@@ -120,6 +146,7 @@ case "${USB_DEV}" in
     exit 1
     ;;
 esac
+validate_target_disk "${USB_DEV}"
 
 echo "RESOLVED TARGET:"
 echo "  Device : ${USB_DEV}"
@@ -139,7 +166,10 @@ fi
 RELEASE_BASE="${STORMRAVEN_RELEASE_BASE:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 
 echo "[STEP 1/3] Partitioning ${USB_DEV} as GPT + FAT32 (STORMRAVEN) for Surface 3 Class-3 UEFI"
-sudo umount "${USB_DEV}"* 2>/dev/null || true
+for _sr_part in $(lsblk -lnpo NAME "${USB_DEV}" 2>/dev/null | tail -n +2); do
+  sudo umount "${_sr_part}" 2>/dev/null || true
+done
+sudo umount "${USB_DEV}" 2>/dev/null || true
 sudo parted -s "${USB_DEV}" mklabel gpt
 sudo parted -s "${USB_DEV}" mkpart ESP fat32 1MiB 100%
 sudo parted -s "${USB_DEV}" set 1 esp on

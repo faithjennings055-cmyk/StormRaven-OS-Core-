@@ -19,6 +19,15 @@
 # =============================================================================
 set -euo pipefail
 
+# --- rm -rf guard ---
+assert_safe_rm_path() {
+  : "${1:?assert_safe_rm_path: empty path}"
+  case "$1" in
+    /|/usr|/etc|/var|/home|/root|/boot|/opt)
+      echo "ERROR: Refusing rm -rf on protected path: $1" >&2; exit 1 ;;
+  esac
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MIRROR_DIR="${STORMRAVEN_ARTIFACT_MIRROR_DIR:-${HOME:-/home/user}/Documents}"
@@ -88,6 +97,7 @@ else
 fi
 
 echo "==> [1/5] Extracting base ISO (${BASE_ISO}) into ${WORK_DIR}/iso..."
+assert_safe_rm_path "${WORK_DIR}"
 $SUDO rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}/iso" "$(dirname "${OUTPUT_ISO}")"
 xorriso -osirrox on -indev "${BASE_ISO}" -extract / "${WORK_DIR}/iso" 2>/dev/null
@@ -104,6 +114,7 @@ $SUDO unsquashfs -d "${WORK_DIR}/rootfs" "${SQUASH_SRC}" >/dev/null
 
 echo "==> [3/5] Applying incremental StormRaven OS layers (usrmerge-safe)..."
 # Guard against top-level lib/ or bin/ clobbering Ubuntu 24.04/26.04 usrmerge symlinks
+assert_safe_rm_path "${REPO_ROOT}/distro/live-build/config/includes.chroot/lib"
 rm -rf "${REPO_ROOT}/distro/live-build/config/includes.chroot/lib"
 $SUDO cp -a "${REPO_ROOT}/distro/live-build/config/includes.chroot/." "${WORK_DIR}/rootfs/"
 $SUDO mkdir -p "${WORK_DIR}/rootfs/opt/stormraven/python" \
@@ -155,6 +166,7 @@ fi
 grub-mkrescue -o "${OUTPUT_ISO}" "${WORK_DIR}/iso" -- -volid "STORMRAVEN_2604" 2>/dev/null
 ISO_SHA="$(sha256sum "${OUTPUT_ISO}" | awk '{print $1}')"
 echo "${ISO_SHA}  $(basename "${OUTPUT_ISO}")" > "${OUTPUT_ISO}.sha256"
+assert_safe_rm_path "${WORK_DIR}"
 $SUDO rm -rf "${WORK_DIR}"
 
 echo "==> [5/5] Updating distro/PROVENANCE.json & mirroring to durable storage (${MIRROR_DIR})..."

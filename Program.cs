@@ -11,8 +11,9 @@ namespace StormRaven.Kernel
         {
             Console.WriteLine("StormRaven Kernel (Native) initialized.");
 
-            // Bifrost Gateway — HTTP + WebSocket bridge for remote companions
-            // (StormRaven iOS app). Runs alongside the named-pipe IPC surface.
+            // Bifrost Gateway — HTTP bridge for remote companions
+            // (StormRaven iOS app). NOTE: named-pipe IPC (Ipc/PipeServer.cs)
+            // is NOT_IMPLEMENTED; this gateway is the only IPC surface.
             //   http://localhost:8787/health   full route table in Ipc/BifrostGateway.cs
             // Set STORMRAVEN_NO_GATEWAY=1 to run the kernel headless without it.
             if (Environment.GetEnvironmentVariable("STORMRAVEN_NO_GATEWAY") != "1")

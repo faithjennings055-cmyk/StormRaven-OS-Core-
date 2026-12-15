@@ -24,7 +24,7 @@ picture-uri='file:///usr/share/backgrounds/stormraven/ymir-void.jpg'
 primary-color='#050811'
 
 [org.gnome.shell]
-favorite-apps=['org.gnome.Terminal.desktop','org.gnome.Nautilus.desktop','stormraven-hud.desktop','stormraven-odin.desktop','org.gnome.TextEditor.desktop','org.gnome.Settings.desktop','stormraven-installer.desktop']
+favorite-apps=['org.gnome.Terminal.desktop','org.gnome.Nautilus.desktop','stormraven-hud.desktop','stormraven-odin-terminal.desktop','org.gnome.TextEditor.desktop','org.gnome.Settings.desktop','stormraven-installer.desktop']
 enabled-extensions=['ubuntu-dock@ubuntu.com']
 command-history=['stormraven status','stormraven odin','stormraven health']
 

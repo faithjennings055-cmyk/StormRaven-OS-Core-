@@ -7,35 +7,35 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin:0; padding:40px 20px 80px; background:#05070d; color:#e6edf7;
+  body { margin:0; padding:40px 20px 80px; background:#07030a; color:#e6edf7;
          font:16px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif; }
   .wrap { max-width:880px; margin:0 auto; }
   h1 { font-size:2.1rem; margin:0 0 6px; letter-spacing:-.5px; }
-  .tag { color:#7dd3fc; margin:0 0 34px; }
-  .card { background:#0b1220; border:1px solid #1b2740; border-radius:14px;
+  .tag { color:#06b6d4; margin:0 0 34px; }
+  .card { background:#120a20; border:1px solid #2b1b45; border-radius:14px;
           padding:22px 24px; margin-bottom:18px; }
   .card h2 { margin:0 0 4px; font-size:1.25rem; }
-  .sub { margin:0 0 10px; color:#7dd3fc; font-size:.9rem; }
+  .sub { margin:0 0 10px; color:#06b6d4; font-size:.9rem; }
   .blurb { margin:0 0 8px; }
-  .best { margin:0 0 12px; color:#93a3bb; font-size:.88rem; }
+  .best { margin:0 0 12px; color:#94a3b8; font-size:.88rem; }
   .warn { margin:0 0 16px; color:#fbbf24; font-size:.85rem; }
-  .btn { display:inline-block; background:#22d3ee; color:#04222b; font-weight:700;
+  .btn { display:inline-block; background:#06b6d4; color:#04222b; font-weight:700;
          font-size:1.05rem; padding:13px 26px; border-radius:10px; text-decoration:none; }
-  .btn:hover { background:#67e8f9; }
-  .btn.alt { background:#1b2740; color:#e6edf7; }
+  .btn:hover { background:#a855f7; }
+  .btn.alt { background:#2b1b45; color:#e6edf7; }
   details { margin-top:16px; }
-  summary { cursor:pointer; color:#93a3bb; font-size:.9rem; }
-  .label { color:#93a3bb; font-size:.8rem; text-transform:uppercase;
+  summary { cursor:pointer; color:#94a3b8; font-size:.9rem; }
+  .label { color:#94a3b8; font-size:.8rem; text-transform:uppercase;
            margin:14px 0 4px; letter-spacing:.5px; }
   code.sha { display:block; word-break:break-all; font-size:.82rem; color:#a7f3d0; }
-  pre { background:#060b14; border:1px solid #1b2740; border-radius:8px;
+  pre { background:#07030a; border:1px solid #2b1b45; border-radius:8px;
         padding:10px 12px; overflow-x:auto; font-size:.85rem; }
-  .hint { color:#93a3bb; font-size:.84rem; margin:6px 0 0; }
+  .hint { color:#94a3b8; font-size:.84rem; margin:6px 0 0; }
   ol { padding-left:22px; } ol li { margin-bottom:10px; }
   h2.section { margin:42px 0 14px; font-size:1.35rem; }
-  .note { background:#0b1220; border-left:3px solid #fbbf24; padding:12px 16px;
+  .note { background:#120a20; border-left:3px solid #fbbf24; padding:12px 16px;
           border-radius:0 8px 8px 0; color:#cbd5e1; font-size:.92rem; }
-  a { color:#7dd3fc; }
+  a { color:#06b6d4; }
 </style>
 </head>
 <body>
@@ -45,14 +45,14 @@
 
   <section class="card">
     <h2>StormRaven OS — Ubuntu Edition</h2>
-    <p class="sub">Ubuntu 26.04 LTS · GNOME · amd64</p>
+    <p class="sub">Ubuntu 26.04 LTS · GNOME · amd64 · 1.7 GB</p>
     <p class="blurb">The full desktop OS. Boots live from USB. Ubuntu GNOME with the
       StormRaven theme, plus VPN, virtual machines, forensic tools and terminal.</p>
     <p class="best">Best for: laptops and desktops with 4GB+ RAM</p>
     <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts">Download the 2 parts</a>
     <details>
       <summary>This build is split into parts — how to rejoin</summary>
-      <p class="hint">Download all five parts into one folder, then:</p>
+      <p class="hint">Download both parts into one folder, then:</p>
       <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part* &gt; StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
       <p class="label">Then check it</p>
       <pre>sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
@@ -68,8 +68,7 @@
     <p class="warn">Flash this one with Rufus or balenaEtcher only. Do not use dd or copy it
       onto the stick: this file has no partition table of its own, so a raw copy will not boot.</p>
     <a class="btn alt" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases">See the release page</a>
-    <p class="hint">This build is 7.25 GB and is still being moved to GitHub. Until it lands,
-      the release page above is the place to look.</p>
+    <p class="hint">This build is 7.25 GB in 4 parts. Download all four parts plus the join script into one folder and run <code>bash join-StormRavenOS-Win11-Ymir-Edition.iso.sh</code>. Expected SHA-256: <code class="sha">339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a</code></p>
   </section>
 
   <section class="card">
@@ -79,7 +78,7 @@
       Same idea, much smaller footprint. No graphical desktop, by design, to keep RAM use low.</p>
     <p class="best">Best for: older 32-bit PCs, 2GB RAM machines</p>
     <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso">Download 469 MB</a>
-    <p class="hint">This is a single ISO. Verify it against the release's .sha256 sidecar before flashing.</p>
+    <p class="hint">This is a single ISO. Verify before flashing — expected SHA-256: <code class="sha">b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
   </section>
 
   <h2 class="section">How to put it on a USB stick</h2>

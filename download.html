@@ -10,33 +10,33 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 44px 20px 90px;
-    background: #050811; color: #e2e8f0;
+    background: #07030a; color: #e2e8f0;
     font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   }
   .wrap { max-width: 760px; margin: 0 auto; }
-  .k { letter-spacing: .28em; text-transform: uppercase; font-size: 11px; color: #64748b; }
+  .k { letter-spacing: .28em; text-transform: uppercase; font-size: 11px; color: #94a3b8; }
   h1 { font-size: 2rem; line-height: 1.2; margin: 6px 0 10px; letter-spacing: -.4px; }
   .lede { color: #94a3b8; margin: 0 0 6px; }
-  .hosted { color: #475569; font-size: .84rem; margin: 0 0 36px; }
+  .hosted { color: #94a3b8; font-size: .84rem; margin: 0 0 36px; }
   h2 { font-size: 1.15rem; margin: 0 0 2px; }
-  .sub { color: #38bdf8; font-size: .88rem; margin: 0 0 8px; }
-  .card { background: #0a1020; border: 1px solid #1b2740; border-radius: 14px; padding: 20px 22px; margin-bottom: 14px; }
+  .sub { color: #06b6d4; font-size: .88rem; margin: 0 0 8px; }
+  .card { background: #120a20; border: 1px solid #2b1b45; border-radius: 14px; padding: 20px 22px; margin-bottom: 14px; }
   .blurb { margin: 0 0 6px; }
-  .best { color: #64748b; font-size: .86rem; margin: 0 0 14px; }
+  .best { color: #94a3b8; font-size: .86rem; margin: 0 0 14px; }
   .btn {
-    display: inline-block; background: #22d3ee; color: #04222b; font-weight: 700;
+    display: inline-block; background: #06b6d4; color: #04222b; font-weight: 700;
     padding: 12px 22px; border-radius: 10px; text-decoration: none; font-size: .98rem;
   }
   .btn + .btn { margin-left: 8px; }
-  .btn.alt { background: #14213a; color: #cfe0f5; border: 1px solid #263a5c; }
+  .btn.alt { background: #1a0f2e; color: #cfe0f5; border: 1px solid #3b2560; }
   .flag { color: #fbbf24; font-size: .86rem; margin: 12px 0 0; }
   .note { margin: 10px 0 0; color: #94a3b8; font-size: .88rem; }
-  pre { background: #060b14; border: 1px solid #1b2740; border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: .84rem; }
+  pre { background: #07030a; border: 1px solid #2b1b45; border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: .84rem; }
   h2.section { margin: 40px 0 12px; font-size: 1.2rem; }
   ol { padding-left: 20px; }
   ol li { margin-bottom: 10px; }
-  a { color: #38bdf8; }
-  .rule { margin: 40px 0 0; color: #475569; font-size: .85rem; }
+  a { color: #06b6d4; }
+  .rule { margin: 40px 0 0; color: #94a3b8; font-size: .85rem; }
 </style>
 </head>
 <body>
@@ -48,7 +48,7 @@
 
   <section class="card">
     <h2>Ubuntu Edition</h2>
-    <p class="sub">Ubuntu 26.04 LTS · GNOME with the Ymir layer · amd64</p>
+    <p class="sub">Ubuntu 26.04 LTS · GNOME with the Ymir layer · amd64 · 1.7 GB</p>
     <p class="blurb">The full desktop. Live boot from USB, install alongside or over an existing system.</p>
     <p class="best">Laptops and desktops, 4 GB RAM or more</p>
     <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts">Download the 2 ISO parts</a>
@@ -61,7 +61,7 @@
     <p class="blurb">Custom Windows 11 image with the StormRaven layer and the installer checks already relaxed.</p>
     <p class="best">PCs that need Windows, or a dual boot</p>
     <a class="btn alt" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts">See release assets</a>
-    <p class="flag">6.75 GB, so it ships as numbered parts. Download every part plus the join script, run the script, then flash the single file it produces. Do not flash a part.</p>
+    <p class="flag">7.25 GB in 4 parts. Download all four parts plus the join script, run <code>bash join-StormRavenOS-Win11-Ymir-Edition.iso.sh</code>, then flash the single file it produces. Do not flash a part. Expected SHA-256: <code>339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a</code></p>
   </section>
 
   <section class="card">
@@ -70,7 +70,7 @@
     <p class="blurb">Minimal image for recovery work and old hardware, with no graphical desktop by design.</p>
     <p class="best">32-bit machines, rescue and repair</p>
     <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso">Download 469 MB</a>
-    <p class="note">Verified ISO9660 image with a boot catalog and both 32-bit and 64-bit EFI loaders.</p>
+    <p class="note">Verified ISO9660 image with a boot catalog and both 32-bit and 64-bit EFI loaders. Expected SHA-256: <code>b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
   </section>
 
   <section class="card">
