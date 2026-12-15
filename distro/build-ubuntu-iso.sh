@@ -374,9 +374,7 @@ $SUDO chmod +x "${CHROOT_DIR}/opt/stormraven/StormRaven.Kernel"
 $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven"
 $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven-local-gateway" "${CHROOT_DIR}/usr/local/bin/stormraven-desktop-session" "${CHROOT_DIR}/usr/local/bin/stormraven-vpn" "${CHROOT_DIR}/usr/local/bin/stormraven-vm" "${CHROOT_DIR}/usr/local/bin/stormraven-forensics" 2>/dev/null || true
 
-# Preinstall official Skydive CLI (https://skydive.com/cli) into /usr/local/bin/skydive
-fetch_verified_script "https://skydive.sh" "${WORK_DIR}/skydive-install.sh" STORMRAVEN_SKYDIVE_INSTALL_SHA256
-$SUDO env SKYDIVE_INSTALL_DIR="${CHROOT_DIR}/usr/local/bin" sh "${WORK_DIR}/skydive-install.sh"
+# GitHub-hosted updates only; no third-party CLI preinstall.
 
 # Install live initramfs hook & script so both boot=casper and boot=live mount the squashfs cleanly
 $SUDO tee "${CHROOT_DIR}/etc/initramfs-tools/modules" >/dev/null <<'EOF'

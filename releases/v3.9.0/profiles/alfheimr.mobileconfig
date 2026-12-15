@@ -2051,7 +2051,7 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://echo-at-faith-s-workspace.skydive.app/alfheim</string>
+			<string>http://127.0.0.1:8787/alfheim</string>
 		</dict>
 		<dict>
 			<key>FullScreen</key>
@@ -4100,7 +4100,7 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://echo-at-faith-s-workspace.skydive.app/mdm</string>
+			<string>http://127.0.0.1:8787/mdm</string>
 		</dict>
 		<dict>
 			<key>FullScreen</key>
@@ -6149,7 +6149,7 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://echo-at-faith-s-workspace.skydive.app/</string>
+			<string>https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/</string>
 		</dict>
 		<dict>
 			<key>FullScreen</key>
@@ -8198,7 +8198,7 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://echo-at-faith-s-workspace.skydive.app/ssh</string>
+			<string>http://127.0.0.1:8787/ssh</string>
 		</dict>
 		<dict>
 			<key>DNSSettings</key>

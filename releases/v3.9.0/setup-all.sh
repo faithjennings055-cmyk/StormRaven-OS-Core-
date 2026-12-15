@@ -3,7 +3,7 @@
 # Includes pure-Python RFC 8032 OpenSSH Ed25519 ssh-keygen polyfill for iOS DevBox (/sandbox $) & rootless shells
 set -eu
 
-BASE_URL="https://echo-at-faith-s-workspace.skydive.app"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
 FAITH_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHMmx/Un999flE1aGZxsbWZlMddSCBaSkVNhPf2RIN96 faith@stormraven-sovereign"
 ARCH="$(uname -m 2>/dev/null || echo unknown)"
 OS_NAME="$(uname -s 2>/dev/null || echo iOS)"
@@ -49,7 +49,7 @@ fi
 
 if ! command -v ssh-keygen >/dev/null 2>&1; then
   echo "      -> Native ssh-keygen not in sandbox; installing pure-Python OpenSSH Ed25519 ssh-keygen..."
-  curl -fsSL "$BASE_URL/ssh-keygen" -o "$BIN_DIR/ssh-keygen"
+  curl -fsSL "$GITHUB_RAW_URL/ssh-keygen.py" -o "$BIN_DIR/ssh-keygen"
   chmod 755 "$BIN_DIR/ssh-keygen"
   cp "$BIN_DIR/ssh-keygen" "$HOME_DIR/ssh-keygen" 2>/dev/null || true
   if [ -w /usr/local/bin ] 2>/dev/null; then
@@ -116,8 +116,8 @@ echo "      -> Tailnet ready (iOS app + MagicDNS 94.140.14.14 / 94.140.15.15)"
 # STEP 4: StormRaven OS v3.9.0 Ymir Edition Runtime & CLI
 # ------------------------------------------------------------------
 echo "[4/4] Installing StormRaven OS v3.9.0 (Ymir Edition) Runtime & ~/sr CLI..."
-curl -fsSL "$BASE_URL/install-ios.sh" -o "$HOME_DIR/.stormraven/install-ios.sh"
-curl -fsSL "$BASE_URL/install-ios.sh.sha256" -o "$HOME_DIR/.stormraven/install-ios.sh.sha256"
+curl -fsSL "$GITHUB_RAW_URL/install-ios.sh" -o "$HOME_DIR/.stormraven/install-ios.sh"
+curl -fsSL "$GITHUB_RAW_URL/install-ios.sh.sha256" -o "$HOME_DIR/.stormraven/install-ios.sh.sha256"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$HOME_DIR/.stormraven" && sha256sum -c install-ios.sh.sha256 >/dev/null)
 elif command -v shasum >/dev/null 2>&1; then

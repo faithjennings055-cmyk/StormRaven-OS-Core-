@@ -12,7 +12,7 @@
 #   confirmation before writing.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-hp.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/upgrade-hp.sh.sha256 && sha256sum -c upgrade-hp.sh.sha256 && sudo bash upgrade-hp.sh
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-hp.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/upgrade-hp.sh.sha256 && sha256sum -c upgrade-hp.sh.sha256 && sudo bash upgrade-hp.sh
 # =============================================================================
 set -euo pipefail
 
@@ -50,7 +50,7 @@ if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
 fi
 
 RAW_BASE="${STORMRAVEN_RAW_BASE:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main}"
-CLOUD_URL="${STORMRAVEN_CLOUD_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+GITHUB_RAW_URL="${STORMRAVEN_RAW_URL:-https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro}"
 
 TARGET_LABEL="${STORMRAVEN_TARGET_LABEL:-}"
 TARGET_UUID="${STORMRAVEN_TARGET_UUID:-}"
@@ -246,8 +246,8 @@ atomic_fetch_and_install "${RAW_BASE}/distro/live-build/config/includes.chroot/u
 
 echo "[STEP 2/6] Staging and applying Ymir Edition HUD & mobile bridge via verified upgrade-void.sh"
 if [ "${TARGET_ROOT}" = "/" ]; then
-  if curl -fsSL "${CLOUD_URL}/upgrade-void.sh" -o "${STAGE_DIR}/upgrade-void.sh" && \
-     curl -fsSL "${CLOUD_URL}/upgrade-void.sh.sha256" -o "${STAGE_DIR}/upgrade-void.sh.sha256"; then
+  if curl -fsSL "${GITHUB_RAW_URL}/upgrade-void.sh" -o "${STAGE_DIR}/upgrade-void.sh" && \
+     curl -fsSL "${GITHUB_RAW_URL}/upgrade-void.sh.sha256" -o "${STAGE_DIR}/upgrade-void.sh.sha256"; then
     (cd "${STAGE_DIR}" && sha256sum -c upgrade-void.sh.sha256 >/dev/null)
     bash "${STAGE_DIR}/upgrade-void.sh" >/dev/null
   fi

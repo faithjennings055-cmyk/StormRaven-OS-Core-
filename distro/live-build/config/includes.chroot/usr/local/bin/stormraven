@@ -182,9 +182,11 @@ SSHD
     REALM_TARGET="${1:-midgard}"
     exec /usr/local/bin/stormraven-theme-layout realm "${REALM_TARGET}"
     ;;
-  skydive)
-    shift || true
-    exec /usr/local/bin/stormraven-skydive-app "$@"
+  github)
+    echo "StormRaven OS — GitHub hosting"
+    echo "  Releases: https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases"
+    echo "  Pages:    https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/"
+    echo "  Local gateway: http://127.0.0.1:8787"
     ;;
   icloud|email|mail)
     echo "=== [Luci & Bifrost] iCloud & Custom Email Sovereign Bridge ==="

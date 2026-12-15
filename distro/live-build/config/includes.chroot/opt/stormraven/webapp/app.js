@@ -647,10 +647,10 @@
   if ($('openFreyaHudBtn')) {
     $('openFreyaHudBtn').addEventListener('click', function () { switchView('freya'); });
   }
-  if ($('launchSkydiveWrapperBtn')) {
-    $('launchSkydiveWrapperBtn').addEventListener('click', function () {
+  if ($('launchGithubBtn')) {
+    $('launchGithubBtn').addEventListener('click', function () {
       switchView('desktop');
-      openDesktopApp('skydive', 'Skydive App & Agent Portal Wrapper');
+      openDesktopApp('github', 'GitHub & Updates');
     });
   }
   if ($('warRoomRefreshBtn')) {
@@ -766,7 +766,7 @@
   /* ---------- StormRaven Desktop App Grid (29 Apps + Ubuntu/Win11 Mode) ---------- */
   var desktopApps = [
     { id: 'freyaai', label: 'Freya Sovereign AI', icon: '✨', bg: 'linear-gradient(135deg,#06b6d4,#a855f7)' },
-    { id: 'skydive', label: 'Skydive App Wrapper', icon: '🪂', bg: 'linear-gradient(135deg,#ec4899,#8b5cf6)' },
+    { id: 'github', label: 'GitHub & Updates', icon: '🐙', bg: 'linear-gradient(135deg,#06b6d4,#a855f7)' },
     { id: 'systemupdate', label: 'System Updates', icon: '🔄', bg: 'linear-gradient(135deg,#10b981,#0284c7)' },
     { id: 'Sovereign', label: 'Sovereign Banking', icon: '🏦', bg: 'linear-gradient(135deg,#10b981,#0284c7)' },
     { id: 'installos', label: 'Install StormRaven', icon: '💿', bg: 'linear-gradient(135deg,#06b6d4,#a855f7)' },
@@ -942,22 +942,25 @@
       win.classList.add('hidden');
       switchView('freya');
       return;
-    } else if (appId === 'skydive') {
+    } else if (appId === 'github') {
       body.innerHTML =
-        '<h3>🪂 Skydive Desktop &amp; CLI Portal Wrapper (#103 — Ubuntu &amp; Windows 11)</h3>' +
-        '<p class="muted" style="margin:6px 0 10px">Runs the full Skydive Workspace window (<code>--app=https://skydive.com</code>) plus the native Linux/Windows <code>skydive chat</code> CLI Portal so your agents work on your PC without needing macOS:</p>' +
+        '<h3>🐙 GitHub &amp; Updates</h3>' +
+        '<p class="muted" style="margin:6px 0 10px">StormRaven OS is hosted on GitHub. Dynamic services run on the local gateway (<code>http://127.0.0.1:8787</code>).</p>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
-          '<a href="https://skydive.com" target="_blank" rel="noopener" class="btn small" style="background:linear-gradient(135deg,#06b6d4,#a855f7);color:#fff;text-decoration:none">🪂 Open Skydive Workspace</a>' +
-          '<button id="srRunSkydiveBtn" class="btn small accent-outline">Launch Native Skydive Window</button>' +
+          '<a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases" target="_blank" rel="noopener" class="btn small" style="background:linear-gradient(135deg,#06b6d4,#a855f7);color:#fff;text-decoration:none">🐙 Open GitHub Releases</a>' +
+          '<button id="srRunGithubBtn" class="btn small accent-outline">Check Update Status</button>' +
         '</div>' +
-        '<pre id="srSkydiveStatusBox" class="code-box">' +
-        'Ubuntu / Linux Command:     stormraven skydive gui   (or: stormraven skydive cli)\n' +
-        'Windows 11 Wrapper:         powershell -ExecutionPolicy Bypass -File distro\\windows11\\stormraven-skydive.ps1\n' +
-        'Embedded Portal CLI:        skydive chat\n' +
+        '<pre id="srGithubStatusBox" class="code-box">' +
+        'Releases:  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases
+' +
+        'Pages:     https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/
+' +
+        'Command:   stormraven github
+' +
         '</pre>';
-      if ($('srRunSkydiveBtn')) $('srRunSkydiveBtn').addEventListener('click', function () {
-        runCommand('skydive_launch', false).then(function (r) {
-          if ($('srSkydiveStatusBox')) $('srSkydiveStatusBox').textContent = JSON.stringify(r, null, 2);
+      if ($('srRunGithubBtn')) $('srRunGithubBtn').addEventListener('click', function () {
+        runCommand('github_status', false).then(function (r) {
+          if ($('srGithubStatusBox')) $('srGithubStatusBox').textContent = JSON.stringify(r, null, 2);
         });
       });
     } else if (appId === 'virtmanager' || appId === 'boxes') {

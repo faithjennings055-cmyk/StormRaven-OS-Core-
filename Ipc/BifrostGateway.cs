@@ -705,11 +705,11 @@ namespace StormRaven.Kernel.Ipc
                         },
                         telemetry = ReadLiveTelemetry()
                     }, Queued: false);
-                case "skydive":
-                case "skydive_status":
-                case "skydive_launch":
-                    return new CommandResult("accepted", "Skydive desktop wrapper status attached",
-                        ExecDistroCli("stormraven-skydive-app", intent.EndsWith("launch") ? "gui" : "status"), Queued: false);
+                case "desktop":
+                case "desktop_status":
+                case "desktop_launch":
+                    return new CommandResult("accepted", "StormRaven desktop app status attached",
+                        ExecDistroCli("stormraven-desktop-app", intent.EndsWith("launch") ? "gui" : "status"), Queued: false);
                 case "get_state":
                     return new CommandResult("accepted", "state snapshot attached", StatePayload(), Queued: false);
                 case "get_tabs":
