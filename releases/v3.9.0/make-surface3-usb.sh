@@ -161,10 +161,10 @@ else
 fi
 
 echo "[STEP 3/3] Installing dual BOOTX64.EFI + BOOTIA32.EFI bootloaders onto ${PART} (UUID=$(blkid -s UUID -o value "${PART}" 2>/dev/null || echo unknown))"
-curl -fsSL "${GITHUB_RELEASES_URL}/Surface3-EFI-BootPack.zip" -o /tmp/Surface3-EFI-BootPack.zip
-curl -fsSL "${GITHUB_RELEASES_URL}/Surface3-EFI-BootPack.zip.sha256" -o /tmp/Surface3-EFI-BootPack.zip.sha256
-(cd /tmp && sha256sum -c Surface3-EFI-BootPack.zip.sha256)
-sudo unzip -o /tmp/Surface3-EFI-BootPack.zip -d "${MNT}" >/dev/null
+curl -fsSL "${GITHUB_RELEASES_URL}/Surface3-EFI-Boot-Kit.zip" -o /tmp/Surface3-EFI-Boot-Kit.zip
+curl -fsSL "${GITHUB_RELEASES_URL}/Surface3-EFI-Boot-Kit.zip.sha256" -o /tmp/Surface3-EFI-Boot-Kit.zip.sha256
+(cd /tmp && sha256sum -c Surface3-EFI-Boot-Kit.zip.sha256)
+sudo unzip -o /tmp/Surface3-EFI-Boot-Kit.zip -d "${MNT}" >/dev/null
 sync
 sudo umount "${MNT}"
 echo "================================================================"

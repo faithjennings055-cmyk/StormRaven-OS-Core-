@@ -140,7 +140,9 @@ fi
 # STEP 4: Install StormRaven CLI (`~/sr`), 32-Bit Core (`~/sr32`), and Freya AI
 # ------------------------------------------------------------------------------
 echo "[4/5] Installing StormRaven OS v3.9.0 CLI, Freya Sovereign AI, and 32-bit x86 binary..."
-# freya-cli.py / stormraven-core32 were hosted on the removed service and
+# freya-cli.py / stormraven-core32 hosted on GitHub raw:
+#   https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py
+#   https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32
 # are not in the GitHub repo; skip until published as GitHub release assets.
 echo "  [i] Freya CLI / core32: not published on GitHub yet — skipped."
 
@@ -200,7 +202,7 @@ SR_DIR="${HOME}/.stormraven"
 case "${1:-status}" in
   freya)
     shift || true
-    [ -f "${SR_DIR}/freya-cli.py" ] || { echo "Freya CLI not published on GitHub yet." >&2; exit 1; }
+    curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py -o "${SR_DIR}/freya-cli.py" && curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py.sha256 -o "${SR_DIR}/freya-cli.py.sha256" && (cd "${SR_DIR}" && sha256sum -c freya-cli.py.sha256) && [ -f "${SR_DIR}/freya-cli.py" ] || { echo "Freya CLI not published on GitHub yet." >&2; exit 1; }
     exec python3 "${SR_DIR}/freya-cli.py" "$@"
     ;;
   cloud|ssh)
@@ -213,7 +215,7 @@ case "${1:-status}" in
     ;;
   32|core32)
     shift || true
-    [ -x "${SR_DIR}/stormraven-core32" ] || { echo "stormraven-core32 not published on GitHub yet." >&2; exit 1; }
+    curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32 -o "${SR_DIR}/stormraven-core32" && chmod +x "${SR_DIR}/stormraven-core32" && [ -x "${SR_DIR}/stormraven-core32" ] || { echo "stormraven-core32 not published on GitHub yet." >&2; exit 1; }
     exec "${SR_DIR}/stormraven-core32" "$@"
     ;;
   *)

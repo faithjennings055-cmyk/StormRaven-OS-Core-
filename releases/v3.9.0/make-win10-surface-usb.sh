@@ -144,8 +144,8 @@ cp -rf "${MNT_ISO}/." "${MNT_NTFS}/"
 
 echo "==> [4/4] Staging StormRaven OS Infinity Protocol 64-Bit (Surface Edition, No Sovereign) + autounattend.xml..."
 UNATTEND_TMP="/tmp/autounattend-win10-surface.xml"
-curl -fsSL "${GITHUB_RELEASES_URL}/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
-curl -fsSL "${GITHUB_RELEASES_URL}/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
+curl -fsSL "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
+curl -fsSL "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
 (cd /tmp && sha256sum -c autounattend-win10-surface.xml.sha256)
 cp -f "${UNATTEND_TMP}" "${MNT_ESP}/autounattend.xml"
 cp -f "${UNATTEND_TMP}" "${MNT_NTFS}/autounattend.xml"
