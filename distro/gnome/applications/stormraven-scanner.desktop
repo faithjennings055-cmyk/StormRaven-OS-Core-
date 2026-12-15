@@ -2,9 +2,10 @@
 Type=Application
 Name=Crime Stoppers RF Scanner
 GenericName=Emergency RF Scanner & CAD Map
-Comment=Tactical scanner, dispatch blotter, live incident map
-Exec=xdg-open https://sugarplum-at-faith-s-workspace.skydive.app/scanner
+Comment=Disabled: former hosted scanner endpoint is retired
+Exec=true
 Icon=utilities-system-monitor
 Terminal=false
 Categories=Network;Utility;StormRaven;
 Keywords=stormraven;scanner;radio;crime;stoppers;
+NoDisplay=true

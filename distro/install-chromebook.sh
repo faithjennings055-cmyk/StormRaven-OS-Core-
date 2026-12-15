@@ -16,6 +16,28 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Target-disk validation (standalone copy; scripts ship individually) ---
+ALLOW_INTERNAL="${ALLOW_INTERNAL:-0}"
+for _sr_arg in "$@"; do
+  [ "${_sr_arg}" = "--allow-internal" ] && ALLOW_INTERNAL=1
+done
+validate_target_disk() {
+  _sr_dev="$1"
+  if [ ! -b "${_sr_dev}" ]; then
+    echo "ERROR: ${_sr_dev} is not a valid block device." >&2; exit 1
+  fi
+  _sr_type="$(lsblk -dno TYPE "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${_sr_type}" != "disk" ]; then
+    echo "ERROR: ${_sr_dev} is a '${_sr_type:-unknown}', not a whole disk. Pass the disk (e.g. /dev/sdb), not a partition (/dev/sdb1)." >&2; exit 1
+  fi
+  _sr_tran="$(lsblk -dno TRAN "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  _sr_rm="$(lsblk -dno RM "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${ALLOW_INTERNAL}" != "1" ] && [ "${_sr_tran}" != "usb" ] && [ "${_sr_rm}" != "1" ]; then
+    echo "ERROR: ${_sr_dev} is not USB/removable (TRAN=${_sr_tran:-none} RM=${_sr_rm:-0}). Refusing to wipe a possible internal drive." >&2
+    echo "       If this really is the target, re-run with --allow-internal." >&2; exit 1
+  fi
+}
+
 RELEASE_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
 MODE="${1:-both}"
 
@@ -300,6 +322,7 @@ if [ "$MODE" = "flash" ] || [ "$MODE" = "usb" ] || [ "$MODE" = "iso" ]; then
       exit 1
       ;;
   esac
+  validate_target_disk "$TARGET_DEV"
 
   echo "======================================================================="
   echo " * CORE #108 TARGET VERIFICATION BEFORE WRITE:"
@@ -313,9 +336,10 @@ if [ "$MODE" = "flash" ] || [ "$MODE" = "usb" ] || [ "$MODE" = "iso" ]; then
     exit 0
   fi
 
-  for p in "${TARGET_DEV}"*; do
+  for p in $(lsblk -lnpo NAME "$TARGET_DEV" 2>/dev/null | tail -n +2); do
     umount "$p" 2>/dev/null || sudo umount "$p" 2>/dev/null || true
   done
+  umount "$TARGET_DEV" 2>/dev/null || sudo umount "$TARGET_DEV" 2>/dev/null || true
 
   ISO_FILE="$OUT_DIR/$ISO_NAME"
   echo "==> Writing $ISO_FILE to $TARGET_DEV ..."

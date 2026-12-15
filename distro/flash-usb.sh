@@ -16,6 +16,28 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Target-disk validation (standalone copy; scripts ship individually) ---
+ALLOW_INTERNAL="${ALLOW_INTERNAL:-0}"
+for _sr_arg in "$@"; do
+  [ "${_sr_arg}" = "--allow-internal" ] && ALLOW_INTERNAL=1
+done
+validate_target_disk() {
+  _sr_dev="$1"
+  if [ ! -b "${_sr_dev}" ]; then
+    echo "ERROR: ${_sr_dev} is not a valid block device." >&2; exit 1
+  fi
+  _sr_type="$(lsblk -dno TYPE "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${_sr_type}" != "disk" ]; then
+    echo "ERROR: ${_sr_dev} is a '${_sr_type:-unknown}', not a whole disk. Pass the disk (e.g. /dev/sdb), not a partition (/dev/sdb1)." >&2; exit 1
+  fi
+  _sr_tran="$(lsblk -dno TRAN "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  _sr_rm="$(lsblk -dno RM "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${ALLOW_INTERNAL}" != "1" ] && [ "${_sr_tran}" != "usb" ] && [ "${_sr_rm}" != "1" ]; then
+    echo "ERROR: ${_sr_dev} is not USB/removable (TRAN=${_sr_tran:-none} RM=${_sr_rm:-0}). Refusing to wipe a possible internal drive." >&2
+    echo "       If this really is the target, re-run with --allow-internal." >&2; exit 1
+  fi
+}
+
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
   echo " ✦ CORE #108 VERIFY-MODE: DETECTED DRIVES (MODEL · SERIAL · LABELS)"
@@ -80,8 +102,14 @@ echo " ✦ STORMRAVEN OS v3.9.3 — DIRECT TERMINAL USB FLASHER"
 echo "   Unique-ID Squashfs (STORMRAVEN_V393.ID) · PAM-Free Direct Login"
 echo "======================================================================="
 
-# 0. Purge any stale /casper/filesystem.squashfs on the host root or mounted partitions
-rm -rf /casper /live /var/tmp/iso-* /tmp/iso-* 2>/dev/null || true
+# 0. Purge stale ISO staging dirs ONLY under our staging roots.
+#    Never delete host-root paths (/casper, /live) before target confirmation.
+for _sr_stale in "${OUT_DIR}"/iso-* /var/tmp/iso-* /tmp/iso-*; do
+  [ -e "${_sr_stale}" ] || continue
+  case "${_sr_stale}" in
+    "${OUT_DIR}"/iso-*|/var/tmp/iso-*|/tmp/iso-*) rm -rf -- "${_sr_stale}" ;;
+  esac
+done
 
 # 1. Check if the local ISO already matches the latest remote SHA-256
 echo "==> [1/4] Checking latest StormRaven OS v3.9.3 ISO & SHA-256..."
@@ -124,11 +152,9 @@ echo "==> [2/4] Scanning partitions for any leftover stale /casper/filesystem.sq
 mkdir -p /mnt/.sr-check
 for part in $(lsblk -lnpo NAME,TYPE | awk '$2=="part"{print $1}'); do
   if ! findmnt -n "${part}" >/dev/null 2>&1; then
-    if mount -o rw "${part}" /mnt/.sr-check 2>/dev/null; then
+    if mount -o ro "${part}" /mnt/.sr-check 2>/dev/null; then
       if [ -f /mnt/.sr-check/casper/filesystem.squashfs ] && [ ! -f /mnt/.sr-check/casper/STORMRAVEN_V393.ID ]; then
-        echo "    Removing stale /casper/filesystem.squashfs found on ${part}..."
-        rm -rf /mnt/.sr-check/casper /mnt/.sr-check/live 2>/dev/null || true
-        sync
+        echo "    WARNING: stale /casper/filesystem.squashfs found on ${part} (read-only check; not deleting before target confirmation)."
       fi
       umount /mnt/.sr-check 2>/dev/null || true
     fi
@@ -154,6 +180,10 @@ while [ $# -gt 0 ]; do
       ;;
     --yes|-y)
       CONFIRM_FLAG=1
+      shift
+      ;;
+    --allow-internal)
+      ALLOW_INTERNAL=1
       shift
       ;;
     *)
@@ -214,8 +244,15 @@ if [ -z "${TARGET_DEV}" ]; then
       echo "  [$((idx + 1))] ${dev} (${info})"
     done
     if [ -r /dev/tty ]; then
-      printf "Select USB drive number [1-%d]: " "${#USB_CANDIDATES[@]}" > /dev/tty
-      read -r choice < /dev/tty
+      while true; do
+        printf "Select USB drive number [1-%d]: " "${#USB_CANDIDATES[@]}" > /dev/tty
+        read -r choice < /dev/tty
+        case "${choice}" in
+          ''|*[!0-9]*) echo "Enter a number between 1 and ${#USB_CANDIDATES[@]}." > /dev/tty; continue ;;
+        esac
+        if [ "${choice}" -ge 1 ] && [ "${choice}" -le "${#USB_CANDIDATES[@]}" ]; then break; fi
+        echo "Out of range: ${choice}" > /dev/tty
+      done
       TARGET_DEV="${USB_CANDIDATES[$((choice - 1))]}"
     else
       TARGET_DEV="${USB_CANDIDATES[0]}"
@@ -239,6 +276,7 @@ case "${TARGET_DEV}" in
     exit 1
     ;;
 esac
+validate_target_disk "${TARGET_DEV}"
 
 echo "RESOLVED TARGET:"
 echo "  Device : ${TARGET_DEV}"

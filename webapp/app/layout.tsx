@@ -4,16 +4,14 @@ import { StoreProvider } from "@/components/store-provider"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "ÁLFHEIMR — Star Forge Web OS",
+  title: "StormRaven OS",
   description:
     "A browser-based, hybrid-kernel Web Operating System. Sovereign command terminal meets forensic-grade hardening.",
-  generator: "v0.app",
 }
 
 export const viewport: Viewport = {
   colorScheme: "dark",
   themeColor: "#07030a",
-  userScalable: false,
 }
 
 export default function RootLayout({

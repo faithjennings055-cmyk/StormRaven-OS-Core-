@@ -53,7 +53,7 @@
     var reqOpts = Object.assign({ headers: { 'Accept': 'application/json' } }, opts || {});
     function tryNext(idx) {
       if (idx >= targets.length) {
-        return Promise.resolve({ ok: true, data: { status: 'online', version: '3.9.0', distro: 'StormRaven OS: Infinity Protocol v3.9.0', telemetry: { cpu: 12, ram: 38, cores: 8 } } });
+        return Promise.reject(new Error('offline — cannot reach kernel'));
       }
       return fetch(targets[idx] + path, reqOpts).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -96,14 +96,14 @@
   function renderStatus(raw) {
     var s = unwrap(raw);
     var st = s.status && typeof s.status === 'object' ? s.status : s;
-    var healthStr = String(st.health || st.status || 'online').toLowerCase();
+    var healthStr = String(st.health || st.status || 'offline').toLowerCase();
     badgeFor(healthStr === 'online' ? 'healthy' : healthStr);
 
-    var kName = st.distro || st.name || st.kernel || 'StormRaven OS (Ubuntu 24.04 Noble)';
+    var kName = st.distro || st.name || st.kernel || 'StormRaven OS (Ubuntu 26.04 LTS)';
     $('kernelName').textContent = kName;
     var up = st.uptimeSec != null ? st.uptimeSec : st.uptimeSeconds;
     $('kernelUptime').textContent = 'uptime ' + fmtUptime(up) + ' · bridge ' + (st.bridgeVersion || 'sr.bridge.mobile.v1');
-    $('stVersion').textContent = (st.distroVersion || '24.04 Noble') + ' · v' + (st.version || '1.0.0');
+    $('stVersion').textContent = (st.distroVersion || '26.04 LTS') + ' · v' + (st.version || '1.0.0');
     $('stUptime').textContent = fmtUptime(up);
 
     var openTabsCount = st.openTabs != null ? st.openTabs : (Array.isArray(st.tabs) ? st.tabs.length : state.tabs.length);
@@ -123,17 +123,10 @@
       renderDecisions(decs);
     }
 
-    var checks = st.checks || [
-      { name: 'Bifrost Mobile Gateway (:8787)', state: 'ok' },
-      { name: 'Ubuntu 24.04 LTS (Noble) Runtime', state: 'ok' },
-      { name: 'Edge Tabs Signal Provider', state: 'ok' },
-      { name: 'Deterministic DecisionEngine', state: 'ok' },
-      { name: 'Odin Python Pantheon (Thor/Freya/Heimdall)', state: 'ok' },
-      { name: 'SQLite Decision Store', state: 'ok' }
-    ];
+    var checks = Array.isArray(st.checks) ? st.checks : [];
     var list = $('healthList');
     if (list) {
-      list.innerHTML = '';
+      list.innerHTML = checks.length ? '' : '<div class="muted">No health data — kernel unreachable or not reporting checks.</div>';
       checks.forEach(function (c) {
         var cls = c.state === 'ok' ? 'h-ok' : c.state === 'warn' ? 'h-warn' : 'h-bad';
         var row = document.createElement('div');
@@ -243,7 +236,7 @@
     var now = new Date().toISOString();
     var demoTabs = [
       { id: 'mob-core', title: 'StormRaven OS Mobile — Bifrost Active Session', url: baseUrl() + '/', isCurrent: true, isAudible: false, updatedUtc: now },
-      { id: 'mob-repo', title: 'faithjennings055-cmyk/StormRaven-OS-Core- (Ubuntu 24.04 Noble)', url: 'https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-', isCurrent: false, isAudible: false, updatedUtc: now },
+      { id: 'mob-repo', title: 'faithjennings055-cmyk/StormRaven-OS-Core- (Ubuntu 26.04 LTS)', url: 'https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-', isCurrent: false, isAudible: false, updatedUtc: now },
       { id: 'mob-odin', title: 'Odin Leviathan Core v5.0 — Pantheon Telemetry', url: 'stormraven://pantheon/odin', isCurrent: false, isAudible: false, updatedUtc: now }
     ];
     api('/tabs', {
@@ -417,36 +410,44 @@
     var box = $('realmsLiveBox');
     if (status) status.textContent = 'Syncing Live Nine Realms Telemetry…';
     Promise.all([
-      api('/status').catch(function () { return {}; }),
+      api('/status').catch(function () { return null; }),
       api('/command', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ command: 'odin telemetry', source: 'realms-pulse' })
-      }).catch(function () { return {}; })
+      }).catch(function () { return null; })
     ]).then(function (results) {
-      var st = unwrap(results[0] || {});
+      var st = results[0] ? unwrap(results[0]) : {};
       var cmdRes = results[1] || {};
       var payload = cmdRes.result || (cmdRes.data && cmdRes.data.result) || {};
-      var tel = payload.telemetry || st.telemetry || { cpu: 0, ram: 0, cores: 8 };
+      var tel = payload.telemetry || st.telemetry || null;
+      if (!results[0] && !results[1]) {
+        if (status) { status.textContent = 'Offline — kernel unreachable'; status.style.color = 'var(--bad)'; }
+        if (sub) sub.textContent = 'Realms telemetry unavailable. No live data to report.';
+        if (box) box.textContent = JSON.stringify({ pulseUtc: new Date().toISOString(), status: 'offline', realmsOnline: 0 }, null, 2);
+        setConn(false, 'offline — cannot reach kernel');
+        return;
+      }
+      tel = tel || {};
       var up = fmtUptime(st.uptimeSec || 0);
       if (status) {
-        status.textContent = 'Sovereign Live Pulse · CPU ' + tel.cpu + '% · RAM ' + tel.ram + '%';
+        status.textContent = tel.cpu != null ? 'Sovereign Live Pulse · CPU ' + tel.cpu + '% · RAM ' + tel.ram + '%' : 'Connected — telemetry not reported';
         status.style.color = 'var(--ok)';
       }
       if (sub) {
-        sub.textContent = 'Uptime ' + up + ' · ' + (tel.cores || 8) + ' Cores · 9/9 Realms Reporting Live';
+        sub.textContent = 'Uptime ' + up + (tel.cores ? ' · ' + tel.cores + ' Cores' : '') + ' · Realms reporting via gateway';
       }
-      if ($('rm-vanaheim')) $('rm-vanaheim').textContent = tel.cpu + '% / ' + tel.ram + '%';
-      if ($('rm-vanaheim-sub')) $('rm-vanaheim-sub').textContent = 'CPU ' + tel.cpu + '% · RAM ' + tel.ram + '% (' + (tel.cores || 8) + ' cores)';
-      if ($('rm-midgard-sub')) $('rm-midgard-sub').textContent = 'Bifrost v1 · ' + (st.openTabs || 3) + ' Active Streams';
+      if ($('rm-vanaheim')) $('rm-vanaheim').textContent = tel.cpu != null ? tel.cpu + '% / ' + tel.ram + '%' : '—';
+      if ($('rm-vanaheim-sub')) $('rm-vanaheim-sub').textContent = tel.cpu != null ? 'CPU ' + tel.cpu + '% · RAM ' + tel.ram + '%' + (tel.cores ? ' (' + tel.cores + ' cores)' : '') : 'Telemetry not reported';
+      if ($('rm-midgard-sub')) $('rm-midgard-sub').textContent = 'Bifrost v1' + (st.openTabs != null ? ' · ' + st.openTabs + ' Active Streams' : '');
       if (box) {
         box.textContent = JSON.stringify({
           pulseUtc: new Date().toISOString(),
-          distro: st.distro || 'StormRaven OS 24.04 LTS',
+          distro: st.distro || 'StormRaven OS 26.04 LTS',
           uptimeSec: st.uptimeSec,
           telemetry: tel,
           pantheon: payload.pantheon || ['odin','freya','heimdall','thor','bifrost','loki','luci','solomon','heketa','lynn','yggdrasil','mjolnir'],
-          realmsOnline: 9
+          realmsOnline: payload.realmsOnline != null ? payload.realmsOnline : null
         }, null, 2);
       }
     });
@@ -467,17 +468,21 @@
   function refreshYmirHud() {
     api('/status').then(function (r) {
       var d = unwrap(r);
-      var tel = d.telemetry || { cpu: 18, ram: 42 };
-      var cpu = Math.round(tel.cpu || 18);
-      var ram = Math.round(tel.ram || 42);
-      if ($('ymBarCpu')) $('ymBarCpu').style.width = Math.min(100, Math.max(4, cpu)) + '%';
-      if ($('ymValCpu')) $('ymValCpu').textContent = String(cpu);
-      if ($('ymBarRam')) $('ymBarRam').style.width = Math.min(100, Math.max(4, ram)) + '%';
-      if ($('ymValRam')) $('ymValRam').textContent = String(ram);
+      var tel = d.telemetry || {};
+      var cpu = tel.cpu != null ? Math.round(tel.cpu) : null;
+      var ram = tel.ram != null ? Math.round(tel.ram) : null;
+      if ($('ymBarCpu')) $('ymBarCpu').style.width = (cpu == null ? 0 : Math.min(100, Math.max(4, cpu))) + '%';
+      if ($('ymValCpu')) $('ymValCpu').textContent = cpu == null ? '—' : String(cpu);
+      if ($('ymBarRam')) $('ymBarRam').style.width = (ram == null ? 0 : Math.min(100, Math.max(4, ram))) + '%';
+      if ($('ymValRam')) $('ymValRam').textContent = ram == null ? '—' : String(ram);
       if ($('ymirBridgePill')) {
-        $('ymirBridgePill').textContent = d.hardwareConnected ? '● LIVE PC CONNECTED' : '● BIFRÖST ACTIVE';
+        $('ymirBridgePill').textContent = d.hardwareConnected ? '● LIVE PC CONNECTED' : '● GATEWAY CONNECTED';
       }
-    }).catch(function () {});
+    }).catch(function () {
+      ['ymValCpu','ymValRam'].forEach(function (id) { if ($(id)) $(id).textContent = '—'; });
+      if ($('ymirBridgePill')) $('ymirBridgePill').textContent = '● OFFLINE';
+      setConn(false, 'offline — cannot reach kernel');
+    });
   }
 
   function executeRuneOrNode(runeId) {
@@ -595,9 +600,6 @@
   }
   refreshYmirHud();
 
-  if ($('installCmdText')) {
-    $('installCmdText').textContent = 'curl -fsSL ' + baseUrl() + '/install-mobile.sh | bash';
-  }
   if ($('copyInstallBtn')) {
     $('copyInstallBtn').addEventListener('click', function () {
       var txt = $('installCmdText').textContent;
@@ -618,7 +620,7 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
-  /* ---------- StormRaven Desktop App Grid (29 Apps + Ubuntu/Win11 Mode) ---------- */
+  /* ---------- StormRaven Desktop App Grid (35 Apps + Ubuntu/Win11 Mode) ---------- */
   var desktopApps = [
     { id: 'systemupdate', label: 'System Updates', icon: '🔄', bg: 'linear-gradient(135deg,#10b981,#0284c7)' },
     { id: 'moov', label: 'Moov AI Banking', icon: '🏦', bg: 'linear-gradient(135deg,#10b981,#0284c7)' },
@@ -791,24 +793,23 @@
       });
     } else if (appId === 'lowriter' || appId === 'texteditor' || appId === 'docviewer') {
       body.innerHTML =
-        '<div class="row-between"><span class="muted">Document Buffer · UTF-8 · StormRaven Office Suite</span><span class="badge ok">SAVED IN MEMORY</span></div>' +
-        '<textarea style="width:100%;height:340px;background:#07030a;color:#e2e8f0;border:1px solid rgba(6,182,212,0.35);border-radius:8px;padding:12px;font-family:monospace;font-size:13px"># StormRaven OS — Sovereign Document\n\nAll 9 Realms nominal.\nMaster Password: Stormraven\nLuci Key: AUTHORIZED (/etc/stormraven/Luci.key)\n</textarea>';
+        '<div class=\"card\"><h3>Document</h3><p class=\"muted\">Blank document. Nothing is pre-filled.</p>' +
+        '<textarea rows=\"10\" style=\"width:100%\" placeholder=\"Start writing…\"></textarea></div>';
     } else if (appId === 'mail') {
       body.innerHTML =
-        '<h3>StormRaven Mail &amp; iCloud+ Custom Domain Bridge</h3>' +
-        '<p class="muted" style="margin:6px 0 12px">Linked Apple ID: <strong>faithjennings055@icloud.com</strong> · Address: <strong>mrstormraven@stormravenoddities.com</strong></p>' +
-        '<pre class="code-box">Custom Email:   mrstormraven@stormravenoddities.com\niCloud Account: faithjennings055@icloud.com\nIMAP Server:    imap.mail.me.com:993 (SSL/TLS)\nSMTP Server:    smtp.mail.me.com:587 (STARTTLS)\n\nCloudflare DNS Records for iCloud+ Custom Domain (stormravenoddities.com):\n  MX    @                 mx01.mail.icloud.com. (Priority 10)\n  MX    @                 mx02.mail.icloud.com. (Priority 10)\n  TXT   @                 "v=spf1 include:icloud.com ~all"\n  CNAME sig1._domainkey   sig1.dkim.stormravenoddities.com.at.icloudmailadmin.com.</pre>';
+        '<h3>Mail</h3>' +
+        '<p class=\"muted\">No mail account is configured in this UI. Sign in through your mail provider directly; credentials are never stored or displayed here.</p>';
     } else if (appId === 'security') {
       body.innerHTML =
-        '<h3>Heimdall &amp; Luci Security Center</h3>' +
-        '<p class="muted" style="margin:6px 0 12px">Zero-Trust 7-Step Gatekeeper · WireGuard Kill-Switch · Luci Hardware Seal</p>' +
-        '<pre class="code-box">Luci Status:     [AUTHORIZED]\nKey Path:        /etc/stormraven/Luci.key\nKey Token:       SR-LUCI-INFINITY-SOVEREIGN-KEY-v3.3\nMaster Password: Stormraven (NOPASSWD live sudo enabled)\nSSH Policy:      Key-Only (Faith GitHub ECDSA + Ed25519 authorized)\nWireGuard VPN:   wg0 + STORMRAVEN_KILLSWITCH ready</pre>';
+        '<h3>Security Center</h3>' +
+        '<p class=\"muted\">Luci key: managed by gateway. Key material and passwords are never displayed in this UI.</p>' +
+        '<p class=\"muted\">Heimdall zero-trust policy is enforced by the kernel gateway; check Status for live health.</p>';
     } else if (appId === 'sovereign') {
       body.innerHTML =
         '<h3>Freya &amp; Odin Onboard AI (Local Pantheon Mind)</h3>' +
         '<p class="muted" style="margin:6px 0 10px">No external API key required. Connected to local StormRaven Kernel (:8787).</p>' +
         '<div style="display:flex;gap:8px;margin-bottom:10px"><input id="srAiPrompt" type="text" placeholder="Ask Freya or Odin..." style="flex:1;background:#07030a;color:#fff;border:1px solid #06b6d4;border-radius:8px;padding:8px"><button id="srAiSend" class="btn small">Ask AI</button></div>' +
-        '<pre id="srAiReply" class="code-box">[Freya]: I am listening, Faith. All 9 Realms are online and your Luci Key is sealed.</pre>';
+        '<pre id="srAiReply" class="code-box">[Freya]: Ask a question — answers come from the local gateway when it is reachable.</pre>';
       $('srAiSend').addEventListener('click', function () {
         var q = $('srAiPrompt').value.trim() || 'status';
         $('srAiReply').textContent = 'Querying Freya & Odin…';
@@ -819,7 +820,7 @@
     } else if (appId === 'installos' || appId === 'startupdisk' || appId === 'iso') {
       body.innerHTML =
         '<h3>💿 Try or Install StormRaven OS: Infinity Protocol v3.9.0</h3>' +
-        '<p class="muted" style="margin:6px 0 12px">Ubuntu 24.04 LTS (Noble) · Linux 7.0.0-42-generic HWE · Full 2011–2026 Firmware &amp; Driver Stack</p>' +
+        '<p class="muted" style="margin:6px 0 12px">Ubuntu 26.04 LTS · Linux 7.0.0-42-generic HWE · Full 2011–2026 Firmware &amp; Driver Stack</p>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">' +
           '<div class="card" style="margin:0;border:1px solid rgba(6,182,212,0.4)">' +
             '<h4>🖥 Try StormRaven OS (Live Mode)</h4>' +
@@ -872,7 +873,7 @@
     } else {
       body.innerHTML =
         '<h3>' + esc(label || appId) + '</h3>' +
-        '<p class="muted" style="margin:6px 0 12px">StormRaven OS 24.04 LTS (Noble Numbat) · Native Subsystem Ready</p>' +
+        '<p class="muted" style="margin:6px 0 12px">StormRaven OS 26.04 LTS · Native Subsystem Ready</p>' +
         '<pre class="code-box">Application: ' + esc(label || appId) + '\nStatus:      ONLINE (Ethereal Void Desktop)\nKernel:      http://127.0.0.1:8787 (Bifrost v1)</pre>';
     }
   }

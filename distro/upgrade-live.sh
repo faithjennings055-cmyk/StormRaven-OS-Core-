@@ -190,14 +190,62 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq || true
+
+# --- Preflight: clock/NTP, free space, systemd state (before any apt/dpkg) ---
+stormraven_preflight() {
+  if command -v timedatectl >/dev/null 2>&1; then
+    if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+      echo "WARNING: NTP not synchronized; attempting to enable it (a wrong clock breaks apt Release-file checks)..." >&2
+      timedatectl set-ntp true 2>/dev/null || true
+      sleep 2
+      if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+        echo "WARNING: clock still not NTP-synchronized: $(date -u '+%Y-%m-%d %H:%M UTC' 2>/dev/null)" >&2
+      fi
+    fi
+  fi
+  if [ "$(date +%Y 2>/dev/null || echo 0)" -lt 2025 ]; then
+    echo "ERROR: System clock reads $(date 2>/dev/null); fix the clock/NTP before running apt. Aborting." >&2
+    exit 1
+  fi
+  _sr_free_kb="$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [ -n "${_sr_free_kb}" ] && [ "${_sr_free_kb}" -lt 2097152 ]; then
+    echo "ERROR: Less than 2 GB free on / (${_sr_free_kb} KB). Free space before package operations; a full live overlay corrupts dpkg state. Aborting." >&2
+    exit 1
+  fi
+  if command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')" = "systemd" ]; then
+    _sr_state="$(systemctl is-system-running 2>/dev/null || true)"
+    case "${_sr_state}" in
+      running|degraded) : ;;
+      *) echo "WARNING: systemctl is-system-running reports '${_sr_state:-unknown}'." >&2 ;;
+    esac
+  fi
+}
+verify_chrome_deb() {
+  # Fail closed: Chrome's .deb is a moving 'current' file, so require a pinned
+  # hash from the operator (or install via Google's signed apt repo instead).
+  if [ -z "${STORMRAVEN_CHROME_SHA256:-}" ]; then
+    echo "ERROR: Refusing to install unverified Chrome .deb. Set STORMRAVEN_CHROME_SHA256 to the SHA-256 of the downloaded file, or install google-chrome-stable from Google's signed apt repository." >&2
+    exit 1
+  fi
+  echo "${STORMRAVEN_CHROME_SHA256}  $1" | sha256sum -c -
+}
+assert_safe_rm_path() {
+  : "${1:?assert_safe_rm_path: empty path}"
+  case "$1" in
+    /|/usr|/etc|/var|/home|/root|/boot|/opt)
+      echo "ERROR: Refusing rm -rf on protected path: $1" >&2; exit 1 ;;
+  esac
+}
+stormraven_preflight
+apt-get update -qq
 
 for pkg in "$@"; do
   case "${pkg,,}" in
     chrome|google-chrome|google-chrome-stable)
       echo "==> Downloading and installing Google Chrome Stable (amd64)..."
       curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/google-chrome.deb
-      apt-get install -y /tmp/google-chrome.deb || dpkg -i /tmp/google-chrome.deb && apt-get install -f -y
+      verify_chrome_deb /tmp/google-chrome.deb
+      apt-get install -y /tmp/google-chrome.deb
       rm -f /tmp/google-chrome.deb
       # Create root-safe wrapper so Chrome launches even if logged in as root
       cat > /usr/local/bin/google-chrome <<'CHWRAP'

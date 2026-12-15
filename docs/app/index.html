@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StormRaven OS: Infinity Protocol v3.9.0</title>
-<meta name="description" content="StormRaven OS Mobile — Ubuntu 24.04 LTS (Noble Numbat) kernel status, Edge tabs, Odin Python Pantheon, and decision console.">
+<meta name="description" content="StormRaven OS Mobile — Ubuntu 26.04 LTS kernel status, Edge tabs, Odin Python Pantheon, and decision console.">
 <!-- iOS & Android PWA meta -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StormRaven">
-<meta name="theme-color" content="#0a0e1a">
+<meta name="theme-color" content="#07030a">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -55,7 +55,7 @@
             <div class="ymir-win-subbar">
               <span>◀ ▶ ⟳</span>
               <span class="ymir-subbar-path">ymir://kernel-forge/ring0</span>
-              <span id="ymirBridgePill" class="ymir-pill">● BIFRÖST ACTIVE</span>
+              <span id="ymirBridgePill" class="ymir-pill">● CONNECTING…</span>
             </div>
             <div class="ymir-win-content">
               <div class="ymir-sec-head">▴ Kernel Forge Status</div>
@@ -120,7 +120,7 @@
               <h2 class="ymir-main-logo">STORMRAVEN OS</h2>
               <div class="ymir-sub-logo">Y M I R &nbsp; E D I T I O N</div>
               <div class="ymir-quick-actions">
-                <button type="button" class="ymir-action-btn" data-ViewJump="desktop">⠿ Open 29-App Suite</button>
+                <button type="button" class="ymir-action-btn" data-ViewJump="desktop">⠿ Open 35-App Suite</button>
                 <button type="button" id="ymirUpdateBtn" class="ymir-action-btn" data-rune="system_update">🔄 Check &amp; Install Updates</button>
                 <button type="button" class="ymir-action-btn" data-rune="pc_launch_hud">🖥 Push Ymir HUD to PC</button>
               </div>
@@ -208,7 +208,7 @@
         <!-- Live Hardware Remote Control Bar -->
         <div class="ymir-remote-bar">
           <div>
-            <strong style="color:#38bdf8">⚡ Live PC Hardware Remote Control &amp; Ymir Theme Upgrade:</strong>
+            <strong style="color:#06b6d4">⚡ Live PC Hardware Remote Control &amp; Ymir Theme Upgrade:</strong>
             <span class="muted" style="font-size:11.5px;margin-left:6px">Run on your booted PC terminal (<code>root@stormraven:~#</code>) to transform the desktop &amp; link mobile control:</span>
           </div>
           <div class="ymir-remote-cmd-wrap">
@@ -264,7 +264,7 @@
             <div id="srTryInstallBanner" class="card" style="background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(168,85,247,0.18));border:1px solid rgba(6,182,212,0.45);margin-bottom:14px;padding:14px 16px">
               <div class="row-between" style="flex-wrap:wrap;gap:12px">
                 <div>
-                  <div style="font-size:15px;font-weight:700;color:#fff">✦ Welcome to StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 24.04 LTS Boot Disk)</div>
+                  <div style="font-size:15px;font-weight:700;color:#fff">✦ Welcome to StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 26.04 LTS Boot Disk)</div>
                   <div class="muted" style="font-size:12px;margin-top:3px">Includes full Ubuntu Live Rescue Suite: <code>GParted</code> · <code>TestDisk/PhotoRec</code> · <code>ddrescue</code> · <code>LVM2/LUKS/RAID</code> · <code>EFIBootMgr/Boot-Repair</code> · <code>NVMe/SMART</code></div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center">
@@ -301,7 +301,7 @@
         <div class="hero-row">
           <div class="pulse-dot" id="pulseDot"></div>
           <div>
-            <div id="kernelName" class="kernel-name">StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 24.04 Noble)</div>
+            <div id="kernelName" class="kernel-name">StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 26.04 LTS)</div>
             <div id="kernelUptime" class="muted">uptime —</div>
           </div>
           <div id="healthBadge" class="badge">unknown</div>
@@ -433,7 +433,7 @@
         <div class="card realm-stat" data-realm="alfheim">
           <div class="stat-label">Alfheim (Ethereal Void)</div>
           <div id="rm-alfheim" class="stat-val">NOMINAL</div>
-          <div id="rm-alfheim-sub" class="muted text-xs">29-App Shell · Ubuntu &amp; Win11</div>
+          <div id="rm-alfheim-sub" class="muted text-xs">35-App Shell · Ubuntu &amp; Win11</div>
         </div>
         <div class="card realm-stat" data-realm="niflheim">
           <div class="stat-label">Niflheim (Cold Vault)</div>
@@ -476,7 +476,7 @@
         <div class="row-between">
           <div>
             <div class="kernel-name">Odin Leviathan Core v5.0</div>
-            <div id="odinDistro" class="muted">Ubuntu 24.04 LTS (Noble Numbat) · Python Pantheon</div>
+            <div id="odinDistro" class="muted">Ubuntu 26.04 LTS · Python Pantheon</div>
           </div>
           <span class="badge ok" id="odinBadge">ACTIVE</span>
         </div>
@@ -508,10 +508,10 @@
       </div>
 
       <div class="card">
-        <h2>Install Ubuntu 24.04 Mobile On-Device</h2>
-        <p class="muted" style="margin-bottom:8px"><strong>Android (Termux / Linux Mobile):</strong> Run this 1-liner in Termux to bootstrap Ubuntu 24.04 LTS (Noble) + Odin Pantheon + <code>stormraven</code> CLI:</p>
+        <h2>Install Ubuntu 26.04 Mobile On-Device</h2>
+        <p class="muted" style="margin-bottom:8px"><strong>Android (Termux / Linux Mobile):</strong> Run this 1-liner in Termux to bootstrap Ubuntu 26.04 LTS + Odin Pantheon + <code>stormraven</code> CLI:</p>
         <div class="copy-row">
-          <code id="installCmdText" class="install-cmd">curl -fsSL https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/install-mobile.sh | bash</code>
+          <code id="installCmdText" class="install-cmd">curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/install-mobile.sh &amp;&amp; curl -fsSLO https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/install-mobile.sh.sha256 &amp;&amp; sha256sum -c install-mobile.sh.sha256 &amp;&amp; bash install-mobile.sh</code>
           <button id="copyInstallBtn" class="btn small">Copy</button>
         </div>
         <p class="muted" style="margin-top:10px"><strong>iOS / iPhone:</strong> Tap Safari <strong>Share → Add to Home Screen</strong> to install StormRaven OS Mobile as a full-screen native app, or link the native SwiftUI <code>StormRavenCompanion</code> app to this HTTPS gateway.</p>

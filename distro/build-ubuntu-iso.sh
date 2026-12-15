@@ -12,6 +12,52 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Preflight: clock/NTP, free space, systemd state (before any apt/dpkg) ---
+stormraven_preflight() {
+  if command -v timedatectl >/dev/null 2>&1; then
+    if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+      echo "WARNING: NTP not synchronized; attempting to enable it (a wrong clock breaks apt Release-file checks)..." >&2
+      timedatectl set-ntp true 2>/dev/null || true
+      sleep 2
+      if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+        echo "WARNING: clock still not NTP-synchronized: $(date -u '+%Y-%m-%d %H:%M UTC' 2>/dev/null)" >&2
+      fi
+    fi
+  fi
+  if [ "$(date +%Y 2>/dev/null || echo 0)" -lt 2025 ]; then
+    echo "ERROR: System clock reads $(date 2>/dev/null); fix the clock/NTP before running apt. Aborting." >&2
+    exit 1
+  fi
+  _sr_free_kb="$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [ -n "${_sr_free_kb}" ] && [ "${_sr_free_kb}" -lt 2097152 ]; then
+    echo "ERROR: Less than 2 GB free on / (${_sr_free_kb} KB). Free space before package operations; a full live overlay corrupts dpkg state. Aborting." >&2
+    exit 1
+  fi
+  if command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')" = "systemd" ]; then
+    _sr_state="$(systemctl is-system-running 2>/dev/null || true)"
+    case "${_sr_state}" in
+      running|degraded) : ;;
+      *) echo "WARNING: systemctl is-system-running reports '${_sr_state:-unknown}'." >&2 ;;
+    esac
+  fi
+}
+verify_chrome_deb() {
+  # Fail closed: Chrome's .deb is a moving 'current' file, so require a pinned
+  # hash from the operator (or install via Google's signed apt repo instead).
+  if [ -z "${STORMRAVEN_CHROME_SHA256:-}" ]; then
+    echo "ERROR: Refusing to install unverified Chrome .deb. Set STORMRAVEN_CHROME_SHA256 to the SHA-256 of the downloaded file, or install google-chrome-stable from Google's signed apt repository." >&2
+    exit 1
+  fi
+  echo "${STORMRAVEN_CHROME_SHA256}  $1" | sha256sum -c -
+}
+assert_safe_rm_path() {
+  : "${1:?assert_safe_rm_path: empty path}"
+  case "$1" in
+    /|/usr|/etc|/var|/home|/root|/boot|/opt)
+      echo "ERROR: Refusing rm -rf on protected path: $1" >&2; exit 1 ;;
+  esac
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # Use /var/tmp (disk-backed) instead of /tmp (which is a RAM tmpfs on Ubuntu 26.04/26.04)
@@ -25,6 +71,17 @@ UBUNTU_SECURITY_MIRROR="${UBUNTU_SECURITY_MIRROR:-http://security.ubuntu.com/ubu
 KERNEL_PKG="${KERNEL_PKG:-linux-image-generic-hwe-26.04}"
 CLEAN_BUILD="${CLEAN_BUILD:-0}"
 
+fetch_verified_script() {
+  # $1=url $2=dest $3=env var name holding pinned SHA-256. Fail closed.
+  _sr_hash="${!3:-}"
+  if [ -z "${_sr_hash}" ]; then
+    echo "ERROR: Refusing to execute unverified remote script: $1" >&2
+    echo "       Download it, review it, then re-run with $3=<sha256-of-reviewed-file>." >&2
+    exit 1
+  fi
+  curl -fsSL "$1" -o "$2"
+  echo "${_sr_hash}  $2" | sha256sum -c -
+}
 echo "==> [1/7] Checking host build dependencies..."
 if [ "$(id -u)" -ne 0 ]; then
   SUDO="sudo"
@@ -33,6 +90,7 @@ else
 fi
 
 export DEBIAN_FRONTEND=noninteractive
+stormraven_preflight
 if ! command -v debootstrap >/dev/null 2>&1 || \
    ! command -v mksquashfs >/dev/null 2>&1 || \
    ! command -v xorriso >/dev/null 2>&1 || \
@@ -75,6 +133,7 @@ fi
 $SUDO rm -rf /tmp/stormraven-ubuntu-build /tmp/stormraven-genesis-src 2>/dev/null || true
 if [ "${CLEAN_BUILD}" = "1" ] || [ ! -x "${CHROOT_DIR}/bin/bash" ]; then
   echo "==> [2/7] Bootstrapping Ubuntu 26.04 LTS (${UBUNTU_SUITE}) rootfs into ${CHROOT_DIR}..."
+  assert_safe_rm_path "${WORK_DIR}"
   $SUDO rm -rf "${WORK_DIR}"
   mkdir -p "${CHROOT_DIR}" "${ISO_STAGING}/casper" "${ISO_STAGING}/live" "${ISO_STAGING}/boot/grub"
 
@@ -87,6 +146,7 @@ if [ "${CLEAN_BUILD}" = "1" ] || [ ! -x "${CHROOT_DIR}/bin/bash" ]; then
     "${UBUNTU_MIRROR}"
 else
   echo "==> [2/7] Reusing existing Ubuntu 26.04 LTS (${UBUNTU_SUITE}) rootfs in ${CHROOT_DIR}..."
+  assert_safe_rm_path "${ISO_STAGING}"
   $SUDO rm -rf "${ISO_STAGING}"
   mkdir -p "${ISO_STAGING}/casper" "${ISO_STAGING}/live" "${ISO_STAGING}/boot/grub"
 fi
@@ -122,6 +182,8 @@ for i in 1 2 3; do
 done
 if [ ! -s "${CHROME_DEB_HOST}" ]; then
   echo "WARNING: Chrome .deb download failed; continuing without Chrome"
+else
+  verify_chrome_deb "${CHROME_DEB_HOST}"
 fi
 
 $SUDO chroot "${CHROOT_DIR}" /bin/bash -e <<EOF
@@ -260,7 +322,7 @@ apt-get install -y --no-install-recommends \
 # --- Google Chrome (downloaded on host into chroot /tmp above) ---
 if [ -s "${CHROME_DEB}" ]; then
   echo "==> Installing Google Chrome in chroot..."
-  apt-get install -y --no-install-recommends "${CHROME_DEB}" || dpkg -i "${CHROME_DEB}" || true
+  apt-get install -y --no-install-recommends "${CHROME_DEB}"
   rm -f "${CHROME_DEB}"
   if command -v google-chrome >/dev/null 2>&1; then
     echo "Google Chrome installed: \$(google-chrome --version 2>/dev/null || echo unknown)"
@@ -278,7 +340,9 @@ echo "==> [5.1/7] Building StormRaven.Kernel from source..."
     cd "${REPO_ROOT}"
     # Use dotnet-install script for ephemeral build environments if dotnet is missing
     if ! command -v dotnet >/dev/null 2>&1; then
-        curl -fsSL https://dot.net/v1/dotnet-install.sh | bash /dev/stdin --channel 10.0 --install-dir "${WORK_DIR}/dotnet"
+        mkdir -p "${WORK_DIR}"
+        fetch_verified_script "https://dot.net/v1/dotnet-install.sh" "${WORK_DIR}/dotnet-install.sh" STORMRAVEN_DOTNET_INSTALL_SHA256
+        bash "${WORK_DIR}/dotnet-install.sh" --channel 10.0 --install-dir "${WORK_DIR}/dotnet"
         export PATH="${WORK_DIR}/dotnet:${PATH}"
     fi
     dotnet publish StormRaven.Kernel.csproj -c Release -r linux-x64 --self-contained true -o "${CHROOT_DIR}/opt/stormraven/" /p:PublishSingleFile=true /p:PublishTrimmed=true
@@ -311,7 +375,8 @@ $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven"
 $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven-local-gateway" "${CHROOT_DIR}/usr/local/bin/stormraven-desktop-session" "${CHROOT_DIR}/usr/local/bin/stormraven-vpn" "${CHROOT_DIR}/usr/local/bin/stormraven-vm" "${CHROOT_DIR}/usr/local/bin/stormraven-forensics" 2>/dev/null || true
 
 # Preinstall official Skydive CLI (https://skydive.com/cli) into /usr/local/bin/skydive
-curl -fsSL https://skydive.sh | $SUDO env SKYDIVE_INSTALL_DIR="${CHROOT_DIR}/usr/local/bin" sh || true
+fetch_verified_script "https://skydive.sh" "${WORK_DIR}/skydive-install.sh" STORMRAVEN_SKYDIVE_INSTALL_SHA256
+$SUDO env SKYDIVE_INSTALL_DIR="${CHROOT_DIR}/usr/local/bin" sh "${WORK_DIR}/skydive-install.sh"
 
 # Install live initramfs hook & script so both boot=casper and boot=live mount the squashfs cleanly
 $SUDO tee "${CHROOT_DIR}/etc/initramfs-tools/modules" >/dev/null <<'EOF'
@@ -739,6 +804,10 @@ update-initramfs -c -k "${KVER}" || update-initramfs -u -k "${KVER}"
 
 # Clean apt package caches to keep squashfs lean (keep apt lists so apt-cache policy works immediately!)
 apt-get clean
+# Chroot-only cleanup: refuse if this does not look like the StormRaven chroot.
+if [ ! -d /opt/stormraven ] && [ ! -d /casper ]; then
+  echo "ERROR: Refusing chroot cleanup outside a StormRaven rootfs." >&2; exit 1
+fi
 rm -rf /var/tmp/* /tmp/* /var/log/*.log || true
 EOF
 
