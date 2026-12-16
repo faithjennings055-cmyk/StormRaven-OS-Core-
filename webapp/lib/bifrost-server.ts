@@ -68,7 +68,7 @@ export function buildStatusPayload() {
     kernel: "StormRaven OS: Infinity Protocol",
     distro: "StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 24.04 LTS)",
     distroVersion: "24.04 Noble · Infinity Protocol v3.9.0",
-    version: "3.9.0",
+    version: "4.0.0",
     status: "online",
     health: "online",
     uptimeSec,
@@ -103,7 +103,7 @@ export function buildStatePayload() {
   const tel = readTelemetry()
   return {
     timeUtc: new Date().toISOString(),
-    version: "3.9.0",
+    version: "4.0.0",
     protocol: "Infinity Protocol",
     icloudAccount: "faithjennings055@icloud.com",
     focus: { attention: "focused", foregroundActivity: "stormraven-infinity" },
@@ -123,7 +123,7 @@ export function buildRealmsPayload() {
   const tel = readTelemetry()
   return {
     ok: true,
-    version: "3.9.0",
+    version: "4.0.0",
     protocol: "StormRaven OS: Infinity Protocol v3.9.0",
     icloudAccount: "faithjennings055@icloud.com",
     pulseUtc: new Date().toISOString(),
@@ -155,7 +155,7 @@ export function executeCommandPayload(body: Record<string, any>) {
   switch (norm) {
     case "ping":
     case "odin_ping":
-      payload = { pong: true, timeUtc: now, version: "3.9.0", telemetry: tel }
+      payload = { pong: true, timeUtc: now, version: "4.0.0", telemetry: tel }
       break
     case "odin":
     case "odin_telemetry":
@@ -219,7 +219,7 @@ export function executeCommandPayload(body: Record<string, any>) {
         timeUtc: now,
         intent: norm,
         target,
-        version: "3.9.0",
+        version: "4.0.0",
         icloudAccount: "faithjennings055@icloud.com",
         status: "completed",
         telemetry: tel,

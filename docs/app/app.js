@@ -833,7 +833,7 @@
             '<button id="srRunDiskInstallBtn" class="btn small" style="background:linear-gradient(135deg,#06b6d4,#a855f7);color:#fff;border:0">Check Disks &amp; Launch Installer</button>' +
           '</div>' +
         '</div>' +
-        '<pre id="srInstallStatusBox" class="code-box">Run in terminal anytime:  sudo stormraven-installer\nDebian Package (.deb):    sudo dpkg -i stormraven-os_3.9.0_amd64.deb\nUbuntu Snap (.snap):      sudo snap install --dangerous --classic stormraven-os_3.9.0_amd64.snap</pre>';
+        '<pre id="srInstallStatusBox" class="code-box">Run in terminal anytime:  sudo stormraven-installer\nDebian Package (.deb):    sudo dpkg -i stormraven-os_4.0.0_amd64.deb\nUbuntu Snap (.snap):      sudo snap install --dangerous --classic stormraven-os_4.0.0_amd64.snap</pre>';
       if ($('srWinTryClose')) $('srWinTryClose').addEventListener('click', function () { win.classList.add('hidden'); });
       if ($('srRunDiskInstallBtn')) $('srRunDiskInstallBtn').addEventListener('click', function () {
         $('srInstallStatusBox').textContent = 'Probing target disks and Ubuntu Boot Disk Rescue toolset…';
