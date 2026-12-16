@@ -9,7 +9,7 @@
 #   explicit confirmation ("ERASE" or "UPDATE-EFI") before writing.
 #
 # Tested paste-ready one-liner (Admin PowerShell):
-#   cd $env:TEMP; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Make-Surface3-USB.ps1; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Make-Surface3-USB.ps1.sha256; if ((Get-FileHash .\Make-Surface3-USB.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\Make-Surface3-USB.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Make-Surface3-USB.ps1 -VerifyMode
+#   cd $env:TEMP; curl.exe -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/Make-Surface3-USB.ps1; curl.exe -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/Make-Surface3-USB.ps1.sha256; if ((Get-FileHash .\Make-Surface3-USB.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\Make-Surface3-USB.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Make-Surface3-USB.ps1 -VerifyMode
 param(
     [string]$TargetLabel = "STORMRAVEN",
     [string]$TargetUniqueId = "",
@@ -95,11 +95,11 @@ if (-not $ConfirmWrite) {
     }
 }
 
-Write-Host "[STEP 1/2] Downloading and verifying Surface3-EFI-BootPack.zip SHA-256..." -ForegroundColor Cyan
-$zipFile = "$env:TEMP\Surface3-EFI-BootPack.zip"
-$shaFile = "$env:TEMP\Surface3-EFI-BootPack.zip.sha256"
-& curl.exe -fsSL -o $zipFile "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Surface3-EFI-BootPack.zip"
-& curl.exe -fsSL -o $shaFile "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/Surface3-EFI-BootPack.zip.sha256"
+Write-Host "[STEP 1/2] Downloading and verifying Surface3-EFI-Boot-Kit.zip SHA-256..." -ForegroundColor Cyan
+$zipFile = "$env:TEMP\Surface3-EFI-Boot-Kit.zip"
+$shaFile = "$env:TEMP\Surface3-EFI-Boot-Kit.zip.sha256"
+& curl.exe -fsSL -o $zipFile "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/Surface3-EFI-Boot-Kit.zip"
+& curl.exe -fsSL -o $shaFile "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/Surface3-EFI-Boot-Kit.zip.sha256"
 $expected = (Get-Content $shaFile).Split(' ')[0].Trim().ToLower()
 $actual = (Get-FileHash $zipFile -Algorithm SHA256).Hash.ToLower()
 if ($actual -ne $expected) { throw "SHA-256 mismatch!" }

@@ -14,7 +14,7 @@ const ASSETS: Record<string, string> = {
   "StormRavenOS-Infinity-Micro-GUI-v3.9.0-amd64.iso": `${RELEASE_BASE}/StormRavenOS-Infinity-Micro-GUI-v3.9.0-amd64.iso`,
   "StormRavenOS-Tiny-32bit-UEFI.iso": `${RELEASE_BASE}/StormRavenOS-Tiny-32bit-UEFI.iso`,
   "StormRavenOS-Win11-Full-v3.9.0-x64.zip": `${RELEASE_BASE}/StormRavenOS-Win11-Full-v3.9.0-x64.zip`,
-  "stormraven-os_3.9.0_amd64.deb": `${RELEASE_BASE}/stormraven-os_3.9.0_amd64.deb`,
+  "stormraven-os_4.0.0_amd64.deb": `${RELEASE_BASE}/stormraven-os_4.0.0_amd64.deb`,
   "StormRavenOS.apk": `${RELEASE_BASE}/StormRavenOS.apk`,
   "StormRavenOS.ipa": `${RELEASE_BASE}/StormRavenOS.ipa`,
 }

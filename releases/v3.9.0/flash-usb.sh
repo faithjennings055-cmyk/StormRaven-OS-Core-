@@ -12,7 +12,7 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh
 # =============================================================================
 set -euo pipefail
 
@@ -51,12 +51,12 @@ fi
 
 VERSION="3.9.0"
 ISO_FILENAME="StormRavenOS-Infinity-Protocol-v${VERSION}-amd64.iso"
-PREBUILT_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/iso/${ISO_FILENAME}"
+PREBUILT_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/${ISO_FILENAME}"
 PREBUILT_SHA_URL="${PREBUILT_URL}.sha256"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "ERROR: Please run with sudo:"
-  echo "  curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh"
+  echo "  curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh"
   exit 1
 fi
 
@@ -196,7 +196,7 @@ if [ -z "${TARGET_DEV}" ]; then
     echo ""
     echo "ERROR: No removable USB drive was auto-detected."
     echo "Plug in your USB drive and run again, or pass the device explicitly:"
-    echo "  curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh /dev/sdX"
+    echo "  curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/flash-usb.sh.sha256 && sha256sum -c flash-usb.sh.sha256 && sudo bash flash-usb.sh /dev/sdX"
     exit 1
   elif [ "${#USB_CANDIDATES[@]}" -eq 1 ]; then
     TARGET_DEV="${USB_CANDIDATES[0]}"

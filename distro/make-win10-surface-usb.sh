@@ -12,11 +12,33 @@
 #   /dev/zram*, rootdev -s -d), support --verify-mode, and require typing ERASE.
 #
 # Tested paste-ready one-liner:
-#   cd /tmp && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-win10-surface-usb.sh && curl -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/make-win10-surface-usb.sh.sha256 && sha256sum -c make-win10-surface-usb.sh.sha256 && sudo bash make-win10-surface-usb.sh --verify-mode
+#   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win10-surface-usb.sh && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/make-win10-surface-usb.sh.sha256 && sha256sum -c make-win10-surface-usb.sh.sha256 && sudo bash make-win10-surface-usb.sh --verify-mode
 # =============================================================================
 set -euo pipefail
 
-CLOUD_URL="${STORMRAVEN_GATEWAY_URL:-https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app}"
+# --- Target-disk validation (standalone copy; scripts ship individually) ---
+ALLOW_INTERNAL="${ALLOW_INTERNAL:-0}"
+for _sr_arg in "$@"; do
+  [ "${_sr_arg}" = "--allow-internal" ] && ALLOW_INTERNAL=1
+done
+validate_target_disk() {
+  _sr_dev="$1"
+  if [ ! -b "${_sr_dev}" ]; then
+    echo "ERROR: ${_sr_dev} is not a valid block device." >&2; exit 1
+  fi
+  _sr_type="$(lsblk -dno TYPE "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${_sr_type}" != "disk" ]; then
+    echo "ERROR: ${_sr_dev} is a '${_sr_type:-unknown}', not a whole disk. Pass the disk (e.g. /dev/sdb), not a partition (/dev/sdb1)." >&2; exit 1
+  fi
+  _sr_tran="$(lsblk -dno TRAN "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  _sr_rm="$(lsblk -dno RM "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${ALLOW_INTERNAL}" != "1" ] && [ "${_sr_tran}" != "usb" ] && [ "${_sr_rm}" != "1" ]; then
+    echo "ERROR: ${_sr_dev} is not USB/removable (TRAN=${_sr_tran:-none} RM=${_sr_rm:-0}). Refusing to wipe a possible internal drive." >&2
+    echo "       If this really is the target, re-run with --allow-internal." >&2; exit 1
+  fi
+}
+
+GITHUB_RELEASES_URL="${STORMRAVEN_RELEASES_URL:-https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts}"
 
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
@@ -85,6 +107,7 @@ case "${USB_DEV}" in
     exit 1
     ;;
 esac
+validate_target_disk "${USB_DEV}"
 
 echo "RESOLVED TARGET:"
 echo "  Device : ${USB_DEV}"
@@ -101,7 +124,10 @@ if [ "${STORMRAVEN_CONFIRM:-0}" != "1" ]; then
 fi
 
 echo "==> [1/4] Preparing GPT + Surface UEFI FAT32/NTFS layout on ${USB_DEV} for ${WIN_ISO}..."
-umount "${USB_DEV}"* 2>/dev/null || true
+for _sr_part in $(lsblk -lnpo NAME "${USB_DEV}" 2>/dev/null | tail -n +2); do
+  umount "${_sr_part}" 2>/dev/null || true
+done
+umount "${USB_DEV}" 2>/dev/null || true
 wipefs -a "${USB_DEV}"
 
 parted -s "${USB_DEV}" mklabel gpt
@@ -144,8 +170,8 @@ cp -rf "${MNT_ISO}/." "${MNT_NTFS}/"
 
 echo "==> [4/4] Staging StormRaven OS Infinity Protocol 64-Bit (Surface Edition, No Sovereign) + autounattend.xml..."
 UNATTEND_TMP="/tmp/autounattend-win10-surface.xml"
-curl -fsSL "${CLOUD_URL}/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
-curl -fsSL "${CLOUD_URL}/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
+curl -fsSL "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/autounattend-win10-surface.xml" -o "${UNATTEND_TMP}"
+curl -fsSL "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/autounattend-win10-surface.xml.sha256" -o "${UNATTEND_TMP}.sha256"
 (cd /tmp && sha256sum -c autounattend-win10-surface.xml.sha256)
 cp -f "${UNATTEND_TMP}" "${MNT_ESP}/autounattend.xml"
 cp -f "${UNATTEND_TMP}" "${MNT_NTFS}/autounattend.xml"
@@ -154,8 +180,8 @@ mkdir -p "${MNT_NTFS}/sources/\$OEM\$/\$1/ProgramData/StormRaven"
 OEM_SR="${MNT_NTFS}/sources/\$OEM\$/\$1/ProgramData/StormRaven"
 
 ZIP_TMP="/tmp/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip"
-curl -fsSL "${CLOUD_URL}/iso/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256" -o "${ZIP_TMP}.sha256"
-curl -fL --retry 3 "${CLOUD_URL}/iso/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip" -o "${ZIP_TMP}"
+curl -fsSL "${GITHUB_RELEASES_URL}/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256" -o "${ZIP_TMP}.sha256"
+curl -fL --retry 3 "${GITHUB_RELEASES_URL}/StormRavenOS-Win10-Infinity-v3.9.0-x64.zip" -o "${ZIP_TMP}"
 (cd /tmp && sha256sum -c StormRavenOS-Win10-Infinity-v3.9.0-x64.zip.sha256)
 unzip -q -o "${ZIP_TMP}" -d /tmp/sr-win10-oem
 if [ -d /tmp/sr-win10-oem/StormRaven-Win10-Infinity ]; then

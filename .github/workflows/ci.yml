@@ -1,0 +1,38 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell syntax check
+        run: |
+          fail=0
+          while IFS= read -r -d '' f; do
+            bash -n "$f" || fail=1
+          done < <(find . -path ./.git -prune -o -name '*.sh' -print0)
+          exit $fail
+      - name: Python syntax check
+        run: |
+          python3 - <<'PY'
+          import compileall, sys
+          ok = compileall.compile_dir('.', quiet=1, maxlevels=10)
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Workflow YAML parse
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          try:
+              import yaml
+          except ImportError:
+              sys.exit(0)
+          for f in glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'):
+              yaml.safe_load(open(f))
+              print('ok', f)
+          PY

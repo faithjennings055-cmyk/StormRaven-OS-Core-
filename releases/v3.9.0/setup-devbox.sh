@@ -8,13 +8,14 @@
 #      (ControlMaster multiplexing, ServerAliveInterval 15, Tailnet + Local profiles)
 #   3. Local StormRaven & ÁLFHEIMR Web OS Server (`main.py` on port 8080) so clicking
 #      "Run" or "Preview" in DevBox opens the full dark Ymir & ÁLFHEIMR HUD locally!
-#   4. HTTPS-Tunneled Remote Cloud Bridge (`~/sr cloud`) to our 32-vCPU node
+#   4. Local-Gateway Remote Cloud Bridge (`~/sr cloud`) to our 32-vCPU node
 #   5. Dark-mode terminal prompt (`PS1`), aliases (`sr`, `freya`, `odin`, `ssh-keygen`),
 #      and AdGuard + Tailscale Split-DNS resolver config.
 # ==============================================================================
 set -euo pipefail
 
-GATEWAY="https://sugarplum-at-faith-s-workspace.skydive.app"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
+LOCAL_GATEWAY="http://127.0.0.1:8787"  # dynamic services: local gateway only
 WORK_DIR="$(pwd)"
 SR_DIR="${HOME}/.stormraven"
 HOME_BIN="${HOME}/bin"
@@ -49,7 +50,7 @@ cat > "${WORK_DIR}/devbox.json" << 'EOF'
   "env": {
     "STORMRAVEN_VERSION": "3.9.0-Ymir",
     "STORMRAVEN_REALM": "ALFHEIMR",
-    "STORMRAVEN_GATEWAY": "https://sugarplum-at-faith-s-workspace.skydive.app",
+    "STORMRAVEN_GATEWAY": "http://127.0.0.1:8787",
     "STORMRAVEN_DNS_PRIMARY": "94.140.14.14",
     "STORMRAVEN_DNS_SECONDARY": "94.140.15.15",
     "STORMRAVEN_TAILNET_DNS": "100.100.100.100",
@@ -76,7 +77,7 @@ EOF
 # 2. Install Pure-Python RFC 8032 `ssh-keygen` + Best-Practice `~/.ssh/config`
 # ------------------------------------------------------------------------------
 echo "[2/5] Configuring Ed25519 SSH keys and low-latency ~/.ssh/config..."
-curl -fsSL "${GATEWAY}/ssh-keygen.py" -o "${SR_DIR}/ssh-keygen.py"
+curl -fsSL "${GITHUB_RAW_URL}/ssh-keygen.py" -o "${SR_DIR}/ssh-keygen.py"
 chmod +x "${SR_DIR}/ssh-keygen.py"
 cp "${SR_DIR}/ssh-keygen.py" "${HOME_BIN}/ssh-keygen"
 cp "${SR_DIR}/ssh-keygen.py" "${HOME}/ssh-keygen"
@@ -149,7 +150,7 @@ import platform
 import urllib.request
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
-GATEWAY = "https://sugarplum-at-faith-s-workspace.skydive.app"
+GATEWAY = "http://127.0.0.1:8787"  # local gateway only
 PORT = int(os.environ.get("PORT", "8080"))
 
 CYAN = "\033[96m"
@@ -227,20 +228,22 @@ chmod +x "${WORK_DIR}/main.py"
 cp "${WORK_DIR}/main.py" "${HOME}/main.py" 2>/dev/null || true
 
 # ------------------------------------------------------------------------------
-# 4. Install `~/sr` CLI + Freya + 32-Bit Core + HTTPS Cloud Shell
+# 4. Install `~/sr` CLI + Freya + 32-Bit Core + Local Gateway Shell
 # ------------------------------------------------------------------------------
-echo "[4/5] Installing ~/sr CLI, Freya AI, and HTTPS Cloud Shell..."
-curl -fsSL "${GATEWAY}/freya-cli.py" -o "${SR_DIR}/freya-cli.py"
-chmod +x "${SR_DIR}/freya-cli.py"
+echo "[4/5] Installing ~/sr CLI, Freya AI, and Local Gateway Shell..."
+# freya-cli.py was hosted on the removed service and is not in the GitHub
+# repo; skip until published as a GitHub release asset.
+curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py -o "${SR_DIR}/freya-cli.py" && curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/freya-cli.py.sha256 -o "${SR_DIR}/freya-cli.py.sha256" && (cd "${SR_DIR}" && sha256sum -c freya-cli.py.sha256)
+chmod +x "${SR_DIR}/freya-cli.py" 2>/dev/null || true
 
-curl -fsSL "${GATEWAY}/stormraven-core32" -o "${SR_DIR}/stormraven-core32" || true
+curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32 -o "${SR_DIR}/stormraven-core32" && curl -fsSL https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/tools/stormraven-core32.sha256 -o "${SR_DIR}/stormraven-core32.sha256" && (cd "${SR_DIR}" && sha256sum -c stormraven-core32.sha256)
 chmod +x "${SR_DIR}/stormraven-core32" 2>/dev/null || true
 
 cat > "${SR_DIR}/sr-cloud.py" << 'EOF'
 #!/usr/bin/env python3
 import sys, json, urllib.request
 
-GATEWAY = "https://sugarplum-at-faith-s-workspace.skydive.app"
+GATEWAY = "http://127.0.0.1:8787"  # local gateway only
 
 def run_remote(cmd):
     req = urllib.request.Request(
@@ -255,8 +258,8 @@ def run_remote(cmd):
 
 def repl():
     print("==================================================================")
-    print("  ✦ StormRaven HTTPS-Tunneled Cloud Shell (Connected via :443)")
-    print("  Target: sugarplum-at-faith-s-workspace.skydive.app (32 vCPU)")
+    print("  ✦ StormRaven Local-Gateway Cloud Shell (Connected via :443)")
+    print("  Target: local gateway http://127.0.0.1:8787")
     print("  Type 'stormraven status', 'freya <msg>', 'uname -a', or 'exit'")
     print("==================================================================")
     while True:
@@ -288,6 +291,7 @@ SR_DIR="${HOME}/.stormraven"
 case "${1:-status}" in
   freya)
     shift || true
+    [ -f "${SR_DIR}/freya-cli.py" ] || { echo "Freya CLI not published on GitHub yet." >&2; exit 1; }
     exec python3 "${SR_DIR}/freya-cli.py" "$@"
     ;;
   cloud|ssh)
@@ -300,6 +304,7 @@ case "${1:-status}" in
     ;;
   32|core32)
     shift || true
+    [ -x "${SR_DIR}/stormraven-core32" ] || { echo "stormraven-core32 not published on GitHub yet." >&2; exit 1; }
     exec "${SR_DIR}/stormraven-core32" "$@"
     ;;
   *)

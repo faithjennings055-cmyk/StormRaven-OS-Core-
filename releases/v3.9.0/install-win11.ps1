@@ -4,7 +4,7 @@
     StormRaven OS: Infinity Protocol v3.9.0 — Full Decked-Out Windows 11 Edition Installer
 .DESCRIPTION
     One-command PowerShell installer for Windows 11:
-      Invoke-WebRequest -Uri https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.ps1 -OutFile install-win11.ps1; $exp=(Invoke-RestMethod https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/install-win11.ps1.sha256).Split()[0]; if((Get-FileHash install-win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\install-win11.ps1 }
+      Invoke-WebRequest -Uri https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win11.ps1 -OutFile install-win11.ps1; $exp=(Invoke-RestMethod https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win11.ps1.sha256).Split()[0]; if((Get-FileHash install-win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\install-win11.ps1 }
     Installs:
       1. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
       2. Bifrost HTTP/WS Gateway (:8787) + Local UI Server (:3887) + Windows Scheduled Task auto-start
@@ -16,7 +16,7 @@
 #>
 $ErrorActionPreference = "Continue"
 
-$CloudUrl       = if ($env:STORMRAVEN_GATEWAY_URL) { $env:STORMRAVEN_GATEWAY_URL } else { "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app" }
+$CloudUrl       = if ($env:STORMRAVEN_GATEWAY_URL) { $env:STORMRAVEN_GATEWAY_URL } else { "http://127.0.0.1:8787" }  # dynamic services: local gateway only
 $StormRavenRoot = "$env:ProgramData\StormRaven"
 $BinDir         = "$StormRavenRoot\bin"
 $PythonDir      = "$StormRavenRoot\python"
@@ -45,7 +45,7 @@ if (-not (Test-Path $LuciKeyPath)) {
 Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
 
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
-$ZipUrl  = "$CloudUrl/iso/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 $ShaPath = "$ZipPath.sha256"

@@ -13,7 +13,7 @@
       prompts for the target serial), refuse OS/boot disks, and require typing ERASE.
 
     Tested paste-ready one-liner (Admin PowerShell):
-      cd $env:TEMP; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/write-infinity-sd.ps1; curl.exe -fsSLO https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app/write-infinity-sd.ps1.sha256; if ((Get-FileHash .\write-infinity-sd.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\write-infinity-sd.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\write-infinity-sd.ps1 -VerifyMode
+      cd $env:TEMP; curl.exe -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/write-infinity-sd.ps1; curl.exe -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/write-infinity-sd.ps1.sha256; if ((Get-FileHash .\write-infinity-sd.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\write-infinity-sd.ps1.sha256).Split(' ')[0].Trim().ToLower()) { throw 'SHA-256 mismatch' }; powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\write-infinity-sd.ps1 -VerifyMode
 #>
 param(
     [int]$DiskNumber = -1,
@@ -28,10 +28,10 @@ param(
 $ErrorActionPreference = "Continue"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
-$BaseUrl   = "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+$BaseUrl   = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
 $IsoName   = "StormRavenOS-Infinity-Micro-GUI-v3.9.0-amd64.iso"
-$IsoUrl    = "$BaseUrl/iso/$IsoName"
-$SumUrl    = "$BaseUrl/iso/$IsoName.sha256"
+$IsoUrl    = "$BaseUrl/$IsoName"
+$SumUrl    = "$BaseUrl/$IsoName.sha256"
 $WorkDir   = "C:\StormRaven\sdprep"
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
 $LogPath   = Join-Path $DesktopDir "StormRaven-Infinity-SD-Log.txt"

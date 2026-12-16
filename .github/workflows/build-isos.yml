@@ -1,0 +1,72 @@
+name: Build StormRaven ISOs
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Edition to build'
+        type: choice
+        options: [ubuntu, tiny, all]
+        default: all
+permissions:
+  contents: write
+jobs:
+  ubuntu:
+    if: inputs.edition == 'ubuntu' || inputs.edition == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Build Ubuntu edition ISO
+        run: sudo bash distro/build-ubuntu-iso.sh
+      - name: Hash and split
+        run: |
+          ISO=$(ls -t *.iso distro/*.iso 2>/dev/null | head -1)
+          test -n "$ISO"
+          sha256sum "$ISO" | tee "$ISO.sha256"
+          split -b 1900M -d "$ISO" "$ISO.part"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StormRavenOS-Ubuntu-ISO
+          path: |
+            *.iso.part*
+            *.iso.sha256
+            distro/*.iso.part*
+            distro/*.iso.sha256
+          if-no-files-found: error
+  tiny:
+    if: inputs.edition == 'tiny' || inputs.edition == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Build Tiny edition ISO
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-ia32-bin grub-efi-amd64-bin isolinux syslinux-common
+          sudo bash distro/build-ubuntu-iso.sh --tiny || sudo TINY=1 bash distro/build-ubuntu-iso.sh
+      - name: Hash
+        run: |
+          ISO=$(ls -t *.iso distro/*.iso 2>/dev/null | head -1)
+          test -n "$ISO"
+          sha256sum "$ISO" | tee "$ISO.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StormRavenOS-Tiny-ISO
+          path: |
+            *.iso
+            *.iso.sha256
+            distro/*.iso
+            distro/*.iso.sha256
+          if-no-files-found: error

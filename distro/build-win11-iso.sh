@@ -8,6 +8,15 @@
 # =============================================================================
 set -euo pipefail
 
+# --- rm -rf guard ---
+assert_safe_rm_path() {
+  : "${1:?assert_safe_rm_path: empty path}"
+  case "$1" in
+    /|/usr|/etc|/var|/home|/root|/boot|/opt)
+      echo "ERROR: Refusing rm -rf on protected path: $1" >&2; exit 1 ;;
+  esac
+}
+
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK_DIR="/var/tmp/stormraven-win11-iso-build"
 BASE_ISO="${WORK_DIR}/Win11-Enterprise-25H2-Base.iso"
@@ -16,8 +25,8 @@ WIM_OVERLAY="${WORK_DIR}/wim_overlay"
 OUT_ISO="${1:-${REPO_DIR}/StormRavenOS-Win11-Ymir-v3.9.0-amd64.iso}"
 
 WIN11_MS_URL="https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso"
-CLOUD_URL="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
-BUNDLE_URL="${CLOUD_URL}/iso/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+GITHUB_RELEASES_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
+BUNDLE_URL="${GITHUB_RELEASES_URL}/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
 BUNDLE_SHA_URL="${BUNDLE_URL}.sha256"
 
 echo "======================================================================="
@@ -29,6 +38,7 @@ apt-get update -qq || true
 apt-get install -y -qq wimtools xorriso p7zip-full unzip curl >/dev/null
 
 mkdir -p "${WORK_DIR}"
+assert_safe_rm_path "${ISO_STAGE}"; assert_safe_rm_path "${WIM_OVERLAY}"
 rm -rf "${ISO_STAGE}" "${WIM_OVERLAY}"
 mkdir -p "${ISO_STAGE}" "${WIM_OVERLAY}"
 
@@ -187,11 +197,13 @@ echo "==> [5/6] Injecting StormRaven OS Core + Ymir UI + Pantheon + Unattend Byp
 wimlib-imagex update "${WIM_FILE}" 1 --command="add '${WIM_OVERLAY}' /"
 if [ -f "${BOOT_WIM_FILE}" ]; then
   BOOT_PE_OVERLAY="${WORK_DIR}/boot_pe_overlay"
+  assert_safe_rm_path "${BOOT_PE_OVERLAY}"
   rm -rf "${BOOT_PE_OVERLAY}"
   mkdir -p "${BOOT_PE_OVERLAY}"
   cp -f "${REPO_DIR}/distro/windows11/autounattend.xml" "${BOOT_PE_OVERLAY}/autounattend.xml"
   wimlib-imagex update "${BOOT_WIM_FILE}" 2 --command="add '${BOOT_PE_OVERLAY}' /" 2>/dev/null || \
     wimlib-imagex update "${BOOT_WIM_FILE}" 1 --command="add '${BOOT_PE_OVERLAY}' /" 2>/dev/null || true
+  assert_safe_rm_path "${BOOT_PE_OVERLAY}"
   rm -rf "${BOOT_PE_OVERLAY}"
 fi
 
@@ -234,6 +246,7 @@ with open(prov_path, "w", encoding="utf-8") as f:
 PY
 fi
 
+assert_safe_rm_path "${ISO_STAGE}"; assert_safe_rm_path "${WIM_OVERLAY}"; assert_safe_rm_path "${WORK_DIR}/bundle_unpack"
 rm -rf "${ISO_STAGE}" "${WIM_OVERLAY}" "${WORK_DIR}/bundle_unpack"
 
 echo "======================================================================="

@@ -5,7 +5,7 @@ Brings the full **StormRaven OS: Infinity Protocol** experience to Windows 11 wi
 ## Option 1: SHA-256 Verified Windows 11 Installer (Recommended)
 Run in an Administrator PowerShell window on any Windows 11 PC or VM:
 ```powershell
-$u = "https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+$u = "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
 Invoke-WebRequest "$u/install-win11.ps1" -OutFile install-win11.ps1
 Invoke-WebRequest "$u/install-win11.ps1.sha256" -OutFile install-win11.ps1.sha256
 if ((Get-FileHash .\install-win11.ps1 -Algorithm SHA256).Hash.ToLower() -ne (Get-Content .\install-win11.ps1.sha256).Split()[0].ToLower()) { throw "SHA-256 mismatch!" }

@@ -3,7 +3,8 @@
 # Founder: Dr. Justin Jennings ("Faith" / "Mr. Stormraven")
 set -eu
 
-BASE_URL="https://echo-at-faith-s-workspace.skydive.app"
+GITHUB_RELEASES_URL="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts"
+GITHUB_RAW_URL="https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0"
 FAITH_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHMmx/Un999flE1aGZxsbWZlMddSCBaSkVNhPf2RIN96 faith@stormraven-sovereign"
 ARCH="$(uname -m 2>/dev/null || echo i686)"
 HOME_DIR="${HOME:-/sandbox}"
@@ -35,7 +36,7 @@ if ! grep -q "IHMmx/Un999flE1aGZxsbWZlMddSCBaSkVNhPf2RIN96" "$SSH_DIR/authorized
   printf '%s\n' "$FAITH_PUBKEY" >> "$SSH_DIR/authorized_keys"
 fi
 if ! command -v ssh-keygen >/dev/null 2>&1; then
-  curl -fsSL "$BASE_URL/ssh-keygen" -o "$BIN_DIR/ssh-keygen" 2>/dev/null || true
+  curl -fsSL "$GITHUB_RAW_URL/ssh-keygen.py" -o "$BIN_DIR/ssh-keygen" 2>/dev/null || true
   chmod 755 "$BIN_DIR/ssh-keygen" 2>/dev/null || true
   cp "$BIN_DIR/ssh-keygen" "$HOME_DIR/ssh-keygen" 2>/dev/null || true
 fi
@@ -52,11 +53,11 @@ TMP_DIR="$HOME_DIR/.sr-tmp-$$"
 mkdir -p "$TMP_DIR"
 echo "[1/3] Downloading StormRaven OS v3.9.0 iOS/32-bit system bundle..."
 if command -v curl >/dev/null 2>&1; then
-  curl -fsSL "$BASE_URL/stormraven-os-3.9.0-i386-32bit.tar.gz" -o "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz"
-  curl -fsSL "$BASE_URL/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256" -o "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256"
+  curl -fsSL "$GITHUB_RELEASES_URL/stormraven-os-3.9.0-i386-32bit.tar.gz" -o "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz"
+  curl -fsSL "$GITHUB_RELEASES_URL/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256" -o "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256"
 elif command -v wget >/dev/null 2>&1; then
-  wget -qO "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz" "$BASE_URL/stormraven-os-3.9.0-i386-32bit.tar.gz"
-  wget -qO "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256" "$BASE_URL/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256"
+  wget -qO "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz" "$GITHUB_RELEASES_URL/stormraven-os-3.9.0-i386-32bit.tar.gz"
+  wget -qO "$TMP_DIR/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256" "$GITHUB_RELEASES_URL/stormraven-os-3.9.0-i386-32bit.tar.gz.sha256"
 fi
 
 echo "[2/3] Verifying SHA-256 sidecar..."

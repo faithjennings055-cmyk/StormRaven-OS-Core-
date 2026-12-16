@@ -8,7 +8,7 @@ Type=simple
 User=stormraven
 Group=stormraven
 WorkingDirectory=/opt/stormraven
-ExecStartPre=/usr/bin/install -d -o stormraven -g stormraven -m 0775 /var/lib/stormraven /var/log/raven
+ExecStartPre=/usr/bin/install -d -o stormraven -g stormraven -m 0750 /var/lib/stormraven /var/log/raven
 ExecStart=/opt/stormraven/StormRaven.Kernel
 Environment=STORMRAVEN_DB=/var/lib/stormraven/kernel.db
 Environment=STORMRAVEN_GATEWAY_PORT=8787
@@ -19,6 +19,9 @@ ProtectSystem=full
 PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
+ProtectHome=true
+PrivateDevices=true
+CapabilityBoundingSet=
 RestrictRealtime=true
 Restart=always
 RestartSec=3

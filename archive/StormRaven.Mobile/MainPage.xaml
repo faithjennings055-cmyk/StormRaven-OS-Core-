@@ -42,8 +42,8 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="REMOTE BIFROST GATEWAY (HTTPS / LAN)" TextColor="#8B96B8" FontSize="11" FontAttributes="Bold" />
                     <Entry x:Name="GatewayUrlEntry"
-                           Text="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
-                           Placeholder="https://01a11428-2aab-7e12-9d89-3543f658a191.skydive.app"
+                           Text="http://127.0.0.1:8787"
+                           Placeholder="http://127.0.0.1:8787"
                            TextColor="#E8ECF8"
                            BackgroundColor="#070B16" />
                     <HorizontalStackLayout Spacing="10">

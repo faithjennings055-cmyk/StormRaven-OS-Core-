@@ -33,6 +33,22 @@ PYTHON_DIR = os.environ.get(
 )
 if os.path.isdir(PYTHON_DIR) and PYTHON_DIR not in sys.path:
     sys.path.insert(0, PYTHON_DIR)
+# Also allow running from a source checkout (bifrost.py sits beside this file).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+try:
+    from bifrost import Bifrost
+except Exception:  # fail closed with an equivalent constant-time check
+    import hmac as _hmac
+    class Bifrost:  # type: ignore
+        @staticmethod
+        def verify_gateway_token(provided_token, expected_token=None):
+            secret = expected_token if expected_token is not None else os.environ.get("STORMRAVEN_GATEWAY_TOKEN", "")
+            if not secret or not provided_token:
+                return False
+            return _hmac.compare_digest(str(provided_token).encode("utf-8"), secret.encode("utf-8"))
 
 TABS = [
     {
@@ -253,9 +269,9 @@ def handle_command_dict(body_dict):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-attest", "enroll"), "telemetry": tel}
     elif norm in ("dockur", "dockur_status", "vm_dockur", "container_windows"):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-vm", "dockur-status"), "telemetry": tel}
-    elif norm in ("skydive", "skydive_status", "skydive_launch"):
-        mode_arg = "gui" if norm == "skydive_launch" else "status"
-        res = {"timeUtc": now_iso, **run_cli_json("stormraven-skydive-app", mode_arg), "telemetry": tel}
+    elif norm in ("desktop", "desktop_status", "desktop_launch"):
+        mode_arg = "gui" if norm == "desktop_launch" else "status"
+        res = {"timeUtc": now_iso, **run_cli_json("stormraven-desktop-app", mode_arg), "telemetry": tel}
     elif norm in ("vpn_status", "odin_vpn_status", "vpn_connect", "odin_vpn_connect", "vpn_disconnect", "odin_vpn_disconnect"):
         res = {"timeUtc": now_iso, **run_cli_json("stormraven-vpn", "status"), "telemetry": tel}
     elif norm in ("vm_status", "odin_vm_status"):
@@ -369,7 +385,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, X-StormRaven-Token")
         self.send_header("X-Bifrost-Bridge", "sr.bridge.mobile.v1")
         self.end_headers()
         self.wfile.write(raw)
@@ -378,7 +394,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, X-StormRaven-Token")
         self.end_headers()
 
     def do_GET(self):
@@ -484,7 +500,16 @@ async function submitCheck(){{
 
         self._send_json({"ok": True, "data": health_payload()})
 
+    def _authorized(self):
+        auth = self.headers.get("Authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else self.headers.get("X-StormRaven-Token", "")
+        return Bifrost.verify_gateway_token(token)
+
     def do_POST(self):
+        # Zero-trust: every POST requires the gateway token (401 otherwise).
+        # With STORMRAVEN_GATEWAY_TOKEN unset this fails closed by design.
+        if not self._authorized():
+            return self._send_json({"ok": False, "error": {"code": "unauthorized", "message": "Valid gateway token required (Authorization: Bearer <token> or X-StormRaven-Token)."}}, status=401)
         path = urlparse(self.path).path or "/"
         length = int(self.headers.get("Content-Length") or "0")
         raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
@@ -557,10 +582,22 @@ async function submitCheck(){{
         return self._send_json(handle_command_dict(parsed if isinstance(parsed, dict) else {}))
 
 
+def bind_host():
+    """Loopback by default. LAN bind only when explicitly requested AND a
+    gateway token is set; otherwise refuse the LAN bind and stay local."""
+    if os.environ.get("STORMRAVEN_GATEWAY_LAN") == "1":
+        if os.environ.get("STORMRAVEN_GATEWAY_TOKEN"):
+            return "0.0.0.0"
+        print("[StormRaven Local Gateway] STORMRAVEN_GATEWAY_LAN=1 ignored: "
+              "STORMRAVEN_GATEWAY_TOKEN is not set; binding loopback only.", flush=True)
+    return "127.0.0.1"
+
+
 def serve_port(port):
+    host = bind_host()
     try:
-        srv = ThreadingHTTPServer(("0.0.0.0", port), GatewayHandler)
-        print(f"[StormRaven Local Gateway] listening on http://0.0.0.0:{port}", flush=True)
+        srv = ThreadingHTTPServer((host, port), GatewayHandler)
+        print(f"[StormRaven Local Gateway] listening on http://{host}:{port}", flush=True)
         srv.serve_forever()
     except OSError as exc:
         print(f"[StormRaven Local Gateway] port {port} already bound ({exc})", flush=True)

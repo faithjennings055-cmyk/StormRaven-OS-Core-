@@ -24,6 +24,52 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Preflight: clock/NTP, free space, systemd state (before any apt/dpkg) ---
+stormraven_preflight() {
+  if command -v timedatectl >/dev/null 2>&1; then
+    if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+      echo "WARNING: NTP not synchronized; attempting to enable it (a wrong clock breaks apt Release-file checks)..." >&2
+      timedatectl set-ntp true 2>/dev/null || true
+      sleep 2
+      if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo unknown)" != "yes" ]; then
+        echo "WARNING: clock still not NTP-synchronized: $(date -u '+%Y-%m-%d %H:%M UTC' 2>/dev/null)" >&2
+      fi
+    fi
+  fi
+  if [ "$(date +%Y 2>/dev/null || echo 0)" -lt 2025 ]; then
+    echo "ERROR: System clock reads $(date 2>/dev/null); fix the clock/NTP before running apt. Aborting." >&2
+    exit 1
+  fi
+  _sr_free_kb="$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [ -n "${_sr_free_kb}" ] && [ "${_sr_free_kb}" -lt 2097152 ]; then
+    echo "ERROR: Less than 2 GB free on / (${_sr_free_kb} KB). Free space before package operations; a full live overlay corrupts dpkg state. Aborting." >&2
+    exit 1
+  fi
+  if command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')" = "systemd" ]; then
+    _sr_state="$(systemctl is-system-running 2>/dev/null || true)"
+    case "${_sr_state}" in
+      running|degraded) : ;;
+      *) echo "WARNING: systemctl is-system-running reports '${_sr_state:-unknown}'." >&2 ;;
+    esac
+  fi
+}
+verify_chrome_deb() {
+  # Fail closed: Chrome's .deb is a moving 'current' file, so require a pinned
+  # hash from the operator (or install via Google's signed apt repo instead).
+  if [ -z "${STORMRAVEN_CHROME_SHA256:-}" ]; then
+    echo "ERROR: Refusing to install unverified Chrome .deb. Set STORMRAVEN_CHROME_SHA256 to the SHA-256 of the downloaded file, or install google-chrome-stable from Google's signed apt repository." >&2
+    exit 1
+  fi
+  echo "${STORMRAVEN_CHROME_SHA256}  $1" | sha256sum -c -
+}
+assert_safe_rm_path() {
+  : "${1:?assert_safe_rm_path: empty path}"
+  case "$1" in
+    /|/usr|/etc|/var|/home|/root|/boot|/opt)
+      echo "ERROR: Refusing rm -rf on protected path: $1" >&2; exit 1 ;;
+  esac
+}
+
 # Scripts come from the rolling release tag, which CI read-back verifies on
 # every publish. Never a moving raw branch: the CDN can serve a stale sidecar
 # next to a fresh script and the checksum check then fails on a good download.
@@ -42,6 +88,7 @@ echo "   Every Bell & Whistle · Sovereign ACH/mRDC · 37 Apps · Ymir HUD · Dr
 echo "======================================================================="
 
 export DEBIAN_FRONTEND=noninteractive
+stormraven_preflight
 
 # 1. Install StormRaven OS .deb package (Kernel, Pantheon, CLI, Systemd Services)
 echo "==> [1/7] Installing StormRaven OS Core Package (stormraven-os_${VERSION}_amd64.deb)..."
@@ -53,7 +100,7 @@ rm -f /tmp/stormraven-os.deb /tmp/stormraven-os.deb.sha256
 
 # 2. Install Full Desktop, Office, Media, Hypervisor, VPN, Forensics & Rescue Packages
 echo "==> [2/7] Installing Full Desktop, Media, Office, KVM, VPN & Forensic Suite..."
-apt-get update -qq || true
+apt-get update -qq
 
 CORE_PKGS=(
   curl wget git rsync jq sqlite3 python3 python-is-python3 python3-rich python3-psutil
@@ -81,7 +128,8 @@ fi
 echo "==> [3/7] Ensuring Google Chrome Stable is installed..."
 if ! command -v google-chrome-stable >/dev/null 2>&1; then
   if curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/google-chrome.deb; then
-    apt-get install -y /tmp/google-chrome.deb 2>/dev/null || (dpkg -i /tmp/google-chrome.deb && apt-get install -f -y -qq) || true
+    verify_chrome_deb /tmp/google-chrome.deb
+    apt-get install -y /tmp/google-chrome.deb
     rm -f /tmp/google-chrome.deb
   fi
 fi
@@ -104,8 +152,16 @@ rm -f /tmp/upgrade-void.sh /tmp/upgrade-void.sh.sha256
 
 # 6. Enable & Start StormRaven Kernel + Desktop UI Services
 echo "==> [6/7] Verifying StormRaven Kernel, Bifrost Gateway (:8787 / :3887) & Pantheon..."
-systemctl daemon-reload 2>/dev/null || true
-systemctl enable --now stormraven-kernel.service 2>/dev/null || true
+if [ "$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')" = "systemd" ]; then
+  systemctl daemon-reload
+  systemctl enable --now stormraven-kernel.service
+  if ! systemctl is-active --quiet stormraven-kernel.service; then
+    echo "ERROR: stormraven-kernel.service failed to start; see: systemctl status stormraven-kernel.service" >&2
+    exit 1
+  fi
+else
+  echo "WARNING: PID 1 is not systemd; skipping service enable. Start the gateway manually." >&2
+fi
 if ! ss -tln 2>/dev/null | grep -q ":8787 "; then
   nohup python3 /usr/local/bin/stormraven-local-gateway >/tmp/stormraven-gateway.log 2>&1 &
 fi

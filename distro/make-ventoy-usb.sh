@@ -19,6 +19,28 @@
 # =============================================================================
 set -euo pipefail
 
+# --- Target-disk validation (standalone copy; scripts ship individually) ---
+ALLOW_INTERNAL="${ALLOW_INTERNAL:-0}"
+for _sr_arg in "$@"; do
+  [ "${_sr_arg}" = "--allow-internal" ] && ALLOW_INTERNAL=1
+done
+validate_target_disk() {
+  _sr_dev="$1"
+  if [ ! -b "${_sr_dev}" ]; then
+    echo "ERROR: ${_sr_dev} is not a valid block device." >&2; exit 1
+  fi
+  _sr_type="$(lsblk -dno TYPE "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${_sr_type}" != "disk" ]; then
+    echo "ERROR: ${_sr_dev} is a '${_sr_type:-unknown}', not a whole disk. Pass the disk (e.g. /dev/sdb), not a partition (/dev/sdb1)." >&2; exit 1
+  fi
+  _sr_tran="$(lsblk -dno TRAN "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  _sr_rm="$(lsblk -dno RM "${_sr_dev}" 2>/dev/null | tr -d '[:space:]')"
+  if [ "${ALLOW_INTERNAL}" != "1" ] && [ "${_sr_tran}" != "usb" ] && [ "${_sr_rm}" != "1" ]; then
+    echo "ERROR: ${_sr_dev} is not USB/removable (TRAN=${_sr_tran:-none} RM=${_sr_rm:-0}). Refusing to wipe a possible internal drive." >&2
+    echo "       If this really is the target, re-run with --allow-internal." >&2; exit 1
+  fi
+}
+
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
   echo " ✦ CORE #108 VERIFY-MODE: DETECTED DRIVES (MODEL · SERIAL · LABELS)"
@@ -313,6 +335,7 @@ if [ -n "${ROOT_SRC}" ]; then
 fi
 
 TARGET_DEV="${1:-${USB_DEV:-}}"
+[ "${TARGET_DEV}" = "--allow-internal" ] && TARGET_DEV="${2:-${USB_DEV:-}}"
 if [ -z "${TARGET_DEV}" ]; then
   echo "==> [5/6] Detecting connected USB flash drives..."
   mapfile -t USB_CANDIDATES < <(
@@ -343,8 +366,15 @@ if [ -z "${TARGET_DEV}" ]; then
       echo "  [$((idx + 1))] ${dev} (${info})"
     done
     if [ -r /dev/tty ]; then
-      printf "Select USB drive number [1-%d]: " "${#USB_CANDIDATES[@]}" > /dev/tty
-      read -r choice < /dev/tty
+      while true; do
+        printf "Select USB drive number [1-%d]: " "${#USB_CANDIDATES[@]}" > /dev/tty
+        read -r choice < /dev/tty
+        case "${choice}" in
+          ''|*[!0-9]*) echo "Enter a number between 1 and ${#USB_CANDIDATES[@]}." > /dev/tty; continue ;;
+        esac
+        if [ "${choice}" -ge 1 ] && [ "${choice}" -le "${#USB_CANDIDATES[@]}" ]; then break; fi
+        echo "Out of range: ${choice}" > /dev/tty
+      done
       TARGET_DEV="${USB_CANDIDATES[$((choice - 1))]}"
     else
       TARGET_DEV="${USB_CANDIDATES[0]}"
@@ -367,6 +397,7 @@ case "${TARGET_DEV}" in
     exit 1
     ;;
 esac
+validate_target_disk "${TARGET_DEV}"
 
 echo "======================================================================="
 echo " ✦ CORE #108 TARGET VERIFICATION BEFORE WRITE:"

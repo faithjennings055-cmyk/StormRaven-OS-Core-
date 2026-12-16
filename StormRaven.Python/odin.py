@@ -51,10 +51,7 @@ class Odin:
             console.print(f"[{AMETHYST}]--- STORMR_OS: LEVIATHAN CORE v5.0 ---[/{AMETHYST}]", justify="center")
 
             # Run Infrastructure Checks
-            if luci.verify_key():
-                console.print("[*] LUCI: [bold green]AUTHORIZED[/]")
-            else:
-                console.print("[*] LUCI: [bold yellow]VIRTUAL KEY ACTIVE[/]")
+            console.print(f"[*] LUCI: [bold yellow]{luci.key_status()}[/] (presence only, not authentication)")
             solomon.apply_seal()
             heketa.run_audit()
             lynn.status()
@@ -71,9 +68,10 @@ class Odin:
                 "pantheon": "STORMR_OS: LEVIATHAN CORE v5.0",
                 "distro": "Ubuntu 24.04 LTS (Noble Numbat)",
                 "modules": {
-                    "luci": "AUTHORIZED" if luci.verify_key() else "VIRTUAL_KEY_ACTIVE",
-                    "solomon": "PARTITION_HEADERS_SHROUDED",
-                    "heketa": "FORENSIC_INTEGRITY_PASSING",
+                    "luci": luci.key_status(),
+                    "solomon": solomon.STATUS,
+                    "heketa": heketa.STATUS,
+                    "saga": Saga.status,
                     "lynn": "HONEYCOMB_ONLINE_616_CELLS"
                 },
                 "telemetry": tel,
@@ -82,15 +80,17 @@ class Odin:
 
         if lower in ("check_ip", "ip"):
             tel = self.hammer.get_telemetry()
-            plan = self.bridge.translate_command("check_ip")
-            allowed = self.guard.audit(plan["cmd"])
-            proc = os.popen(plan["cmd"]).read().strip() if allowed else "BLOCKED"
+            from command_allowlist import classify
+            verdict = classify("check_ip")
+            allowed = bool(verdict["allowed"] and verdict["cmd"])
+            plan = {"cmd": verdict["cmd"] or ""}
+            proc = os.popen(verdict["cmd"]).read().strip() if allowed else "BLOCKED"
             return {
                 "ok": allowed,
                 "module": "Bifrost -> Thor",
                 "intent": "check_ip",
                 "translatedCmd": plan["cmd"],
-                "heimdallAudit": "PASS" if allowed else "BLOCKED",
+                "allowlist": "PASS" if allowed else "BLOCKED",
                 "output": proc,
                 "telemetry": tel
             }
@@ -143,32 +143,31 @@ class Odin:
                 "ok": False,
                 "module": "Bifrost",
                 "intent": cmd_str,
-                "heimdallAudit": "NOT_REACHED",
+                "allowlist": "NOT_REACHED",
                 "error": plan.get("error") or plan.get("reason") or "Unknown intent rejected."
             }
         from command_allowlist import classify
         verdict = classify(cmd_str)
-        if verdict["allowed"] and verdict["cmd"]:
-            allowed = verdict["allowed"] and self.guard.audit(verdict["cmd"])
-        else:
-            allowed = self.guard.audit(plan["cmd"])
-        if not allowed:
+        # Fail closed: the allow-list is the ONLY gate. The Heimdall
+        # blacklist is a secondary signal, never an execution permit,
+        # and a translated-but-unlisted command must not execute.
+        if not (verdict["allowed"] and verdict["cmd"]):
             return {
                 "ok": False,
-                "module": "Heimdall Security Guard",
+                "module": "Command Allowlist",
                 "intent": cmd_str,
-                "heimdallAudit": "BLOCKED",
-                "error": "Command rejected by Heimdall security policy."
+                "allowlist": "BLOCKED",
+                "error": verdict.get("reason") or "Command not on the execution allow-list."
             }
         tel = self.hammer.get_telemetry()
-        exec_cmd = (verdict["cmd"] if verdict["allowed"] and verdict["cmd"] else plan["cmd"])
+        exec_cmd = verdict["cmd"]
         proc_out = self.hammer.strike_system(exec_cmd).get("output", "")
         return {
             "ok": True,
             "module": "Bifrost -> Heimdall -> Thor",
             "intent": cmd_str,
             "translatedCmd": plan["cmd"],
-            "heimdallAudit": "PASS",
+            "allowlist": "PASS",
             "output": proc_out or "Command executed.",
             "telemetry": tel
         }
@@ -213,9 +212,12 @@ class Odin:
                     continue
 
                 # Standard Translation
-                plan = self.bridge.translate_command(user)
-                if plan['valid'] and self.guard.audit(plan['cmd']):
-                    self.hammer.strike_system(plan['cmd'])
+                from command_allowlist import classify
+                verdict = classify(user)
+                if verdict["allowed"] and verdict["cmd"]:
+                    self.hammer.strike_system(verdict["cmd"])
+                else:
+                    console.print(f"[bold red]BLOCKED:[/] {verdict.get('reason')}")
 
             except (KeyboardInterrupt, EOFError):
                 break

@@ -46,7 +46,7 @@ jobs:
     name: Publish and verify from live URLs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Stage scripts and sidecars
         run: |
@@ -175,7 +175,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.snapshot
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Publish an immutable tag for this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
