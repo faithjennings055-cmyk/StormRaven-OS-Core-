@@ -16,6 +16,12 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - name: Build Ubuntu edition ISO
         run: sudo bash distro/build-ubuntu-iso.sh
       - name: Hash and split
@@ -39,6 +45,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - name: Build Tiny edition ISO
         run: |
           sudo apt-get update -qq
