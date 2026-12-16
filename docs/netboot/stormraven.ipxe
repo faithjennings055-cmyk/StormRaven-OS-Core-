@@ -1,18 +1,24 @@
 #!ipxe
 # StormRaven OS netboot menu — chain from netboot.xyz or any iPXE:
 #   chain https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/netboot/stormraven.ipxe
+:start
 menu StormRaven OS — Infinity Protocol
 item ubuntu StormRaven OS Ubuntu Edition (1.7 GB ISO, GitHub Releases)
-item tiny   StormRaven OS Tiny Edition (469 MB ISO, GitHub Releases)
+item tiny   StormRaven OS Tiny Edition (ISO, GitHub Releases)
 item shell  iPXE shell
-choose target && goto ${target}
+choose target || goto shell
+goto ${target}
 :ubuntu
 sanboot --no-describe https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso || goto failed
+goto start
 :tiny
 sanboot --no-describe https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso || goto failed
+goto start
 :shell
 shell
+goto start
 :failed
 echo Boot failed. Check network/DHCP and that the release asset exists.
+echo If the menu loaded but the ISO will not start in UEFI mode, retry with firmware set to Legacy/CSM.
 prompt
-goto shell
+goto start
