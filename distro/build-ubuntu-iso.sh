@@ -173,18 +173,7 @@ EOF
 $SUDO chmod +x "${CHROOT_DIR}/usr/sbin/policy-rc.d"
 
 echo "==> [4/7] Installing Ubuntu 26.04 LTS kernel, systemd, casper, Python & runtime packages..."
-# --- Google Chrome: download on host into chroot /tmp (Faith's request) ---
-echo "==> Downloading Google Chrome for chroot install..."
-CHROME_DEB_HOST="${CHROOT_DIR}/tmp/google-chrome-stable_current_amd64.deb"
-CHROME_DEB="/tmp/google-chrome-stable_current_amd64.deb"
-for i in 1 2 3; do
-  wget -q --timeout=120 -O "${CHROME_DEB_HOST}" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && break
-done
-if [ ! -s "${CHROME_DEB_HOST}" ]; then
-  echo "WARNING: Chrome .deb download failed; continuing without Chrome"
-else
-  verify_chrome_deb "${CHROME_DEB_HOST}"
-fi
+# --- Google Chrome: installed in chroot from Google signed apt repo ---
 
 $SUDO chroot "${CHROOT_DIR}" /bin/bash -e <<EOF
 export DEBIAN_FRONTEND=noninteractive
@@ -320,10 +309,13 @@ apt-get install -y --no-install-recommends \
   libnss-systemd
 
 # --- Google Chrome (downloaded on host into chroot /tmp above) ---
-if [ -s "${CHROME_DEB}" ]; then
-  echo "==> Installing Google Chrome in chroot..."
-  apt-get install -y --no-install-recommends "${CHROME_DEB}"
-  rm -f "${CHROME_DEB}"
+if true; then
+  echo "==> Installing Google Chrome in chroot (signed apt repo)..."
+  install -d -m 0755 /etc/apt/keyrings
+  wget -qO- https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg
+  echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+  apt-get update -qq
+  apt-get install -y --no-install-recommends google-chrome-stable
   if command -v google-chrome >/dev/null 2>&1; then
     echo "Google Chrome installed: \$(google-chrome --version 2>/dev/null || echo unknown)"
   else
