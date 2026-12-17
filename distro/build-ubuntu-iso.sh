@@ -11,6 +11,9 @@
 #   - systemd-networkd DHCP networking + serial & tty1 live login
 # =============================================================================
 set -euo pipefail
+# Surface the exact failing command as a GitHub annotation (logs need admin
+# rights to read; annotations are public), and show disk headroom per stage.
+trap 'echo "::error::build-ubuntu-iso.sh failed at line $LINENO: $BASH_COMMAND (exit $?)" >&2; df -h / >&2 || true' ERR
 
 # --- Preflight: clock/NTP, free space, systemd state (before any apt/dpkg) ---
 stormraven_preflight() {
@@ -936,5 +939,12 @@ PY
 fi
 
 echo "==> Build complete!"
+# CI runs this script via sudo, then hashes/splits as the runner user.
+# Hand the ISO and sidecar back so that step can rewrite the .sha256
+# (tee on a root-owned sidecar fails with exit 1: run 49923418127).
+if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+  chown "${SUDO_USER}" "${OUTPUT_ISO}" "${OUTPUT_ISO}.sha256" || true
+fi
+df -h / || true
 ls -lh "${OUTPUT_ISO}" "${OUTPUT_ISO}.sha256"
 cat "${OUTPUT_ISO}.sha256"
