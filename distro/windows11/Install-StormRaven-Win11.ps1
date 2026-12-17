@@ -277,7 +277,7 @@ exit /b 0
 Set-Content -Path "$env:SystemRoot\System32\stormraven.cmd" -Value $CliContent -Encoding ASCII
 
 foreach ($rune in @("fehu", "algiz", "isa", "raido")) {
-    $rCmd = "@echo off`r`ncurl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
+    $rCmd = "@echo off`r`ncurl.exe -fsS -H `"X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%`" -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
     Set-Content -Path "$env:SystemRoot\System32\$rune.cmd" -Value $rCmd -Encoding ASCII
 }
 
