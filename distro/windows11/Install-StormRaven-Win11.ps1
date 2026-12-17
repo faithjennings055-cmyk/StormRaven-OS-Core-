@@ -44,6 +44,27 @@ if (-not (Test-Path $LuciKeyPath)) {
 }
 Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
 
+# 2b. Provision Bifrost gateway token (Heimdall zero-trust). The kernel
+# gateway fail-closes every route when STORMRAVEN_GATEWAY_TOKEN is unset,
+# so generate/persist a per-machine token, publish it as a Machine env var
+# for the kernel + CLI, and hand it to the HUD via URL fragment (never sent
+# to a server; the HUD stores it once and strips it from the address bar).
+$GatewayTokenPath = "$StormRavenRoot\gateway.token"
+if (Test-Path $GatewayTokenPath) {
+    $GatewayToken = (Get-Content $GatewayTokenPath -Raw).Trim()
+} else {
+    $RngBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($RngBytes)
+    $GatewayToken = ($RngBytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    Set-Content -Path $GatewayTokenPath -Value $GatewayToken -Encoding ASCII -NoNewline
+    icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
+}
+[Environment]::SetEnvironmentVariable("STORMRAVEN_GATEWAY_TOKEN", $GatewayToken, "Machine")
+$env:STORMRAVEN_GATEWAY_TOKEN = $GatewayToken
+$HudUrl = "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=$GatewayToken"
+Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEWAY_TOKEN set)" -ForegroundColor Green
+
+
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
 $ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
@@ -60,7 +81,7 @@ if (Test-Path $LocalBundle) {
 } else {
     Write-Host "==> [2/7] Downloading StormRaven OS Windows 11 Full Bundle ($ZipUrl)..." -ForegroundColor Cyan
     & curl.exe -fL --retry 3 -o $ZipPath $ZipUrl
-    & curl.exe -fsSL $ShaUrl -o $ShaPath
+    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L $ShaUrl -o $ShaPath
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
@@ -145,7 +166,7 @@ if /I "%~1"=="ach" goto Sovereign_ach
 if /I "%~1"=="deposit-check" goto Sovereign_check
 if /I "%~1"=="desktop" goto desktop
 if /I "%~1"=="hp" goto hp
-curl.exe -fsS "%GW%/%~1" 2>nul || curl.exe -fsS "$CloudUrl/%~1"
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/%~1" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/%~1"
 echo.
 exit /b 0
 
@@ -155,7 +176,7 @@ echo Edition:  StormRaven OS for Windows 11 (All-Father / Ymir Edition)
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
 echo Luci Key: AUTHORIZED ($LuciKeyPath)
 echo Monitor:  HP w2558hc (1920x1200@60Hz) / HP W2072a (1600x900@60Hz) Ready
-curl.exe -fsS "%GW%/health" 2>nul || curl.exe -fsS "$CloudUrl/status"
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/status"
 echo.
 exit /b 0
 
@@ -172,7 +193,7 @@ exit /b 0
 
 :ai
 echo === [Freya ^& Odin] StormRaven Onboard AI (Windows 11 Edition) ===
-curl.exe -fsS -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin freya_think\"}"
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin freya_think\"}"
 echo.
 exit /b 0
 
@@ -195,7 +216,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\odin.py" (
     python "$PythonDir\odin.py" %2 %3 %4
 ) else (
-    curl.exe -fsS -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin telemetry\"}"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin telemetry\"}"
     echo.
 )
 exit /b 0
@@ -206,7 +227,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\demogorgon.py" (
     python "$PythonDir\demogorgon.py" %2 %3 %4
 ) else (
-    curl.exe -fsS "$CloudUrl/api/demogorgon"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/api/demogorgon"
     echo.
 )
 exit /b 0
@@ -217,7 +238,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\stormraven_Sovereign.py" (
     python "$PythonDir\stormraven_Sovereign.py" %2 %3 %4 %5 %6 %7 %8 %9
 ) else (
-    curl.exe -fsS "$CloudUrl/api/Sovereign"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/api/Sovereign"
     echo.
 )
 exit /b 0
@@ -228,7 +249,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\stormraven_Sovereign.py" (
     python "$PythonDir\stormraven_Sovereign.py" ach %2 %3 %4 %5 %6 %7 %8 %9
 ) else (
-    curl.exe -fsS -X POST "$CloudUrl/api/Sovereign/ach" -H "Content-Type: application/json" -d "{\"amount\":250.00,\"direction\":\"debit\"}"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/api/Sovereign/ach" -H "Content-Type: application/json" -d "{\"amount\":250.00,\"direction\":\"debit\"}"
     echo.
 )
 exit /b 0
@@ -239,7 +260,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\stormraven_Sovereign.py" (
     python "$PythonDir\stormraven_Sovereign.py" deposit-check %2 %3 %4 %5 %6 %7 %8 %9
 ) else (
-    curl.exe -fsS -X POST "$CloudUrl/api/Sovereign/deposit-check" -H "Content-Type: application/json" -d "{\"amount\":500.00,\"payer\":\"Sovereign Client\"}"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/api/Sovereign/deposit-check" -H "Content-Type: application/json" -d "{\"amount\":500.00,\"payer\":\"Sovereign Client\"}"
     echo.
 )
 exit /b 0
@@ -256,7 +277,7 @@ exit /b 0
 Set-Content -Path "$env:SystemRoot\System32\stormraven.cmd" -Value $CliContent -Encoding ASCII
 
 foreach ($rune in @("fehu", "algiz", "isa", "raido")) {
-    $rCmd = "@echo off`r`ncurl.exe -fsS -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
+    $rCmd = "@echo off`r`ncurl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
     Set-Content -Path "$env:SystemRoot\System32\$rune.cmd" -Value $rCmd -Encoding ASCII
 }
 
@@ -363,8 +384,8 @@ function New-SrShortcut($Path, $Target, $ArgsStr, $Desc) {
     $s.Save()
 }
 
-New-SrShortcut "$DesktopDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=http://127.0.0.1:8787/?mode=win11" "StormRaven OS Ymir HUD & 37-App Command Center"
-New-SrShortcut "$StartMenuDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=http://127.0.0.1:8787/?mode=win11" "StormRaven OS Ymir HUD & 37-App Command Center"
+New-SrShortcut "$DesktopDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=$HudUrl" "StormRaven OS Ymir HUD & 37-App Command Center"
+New-SrShortcut "$StartMenuDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=$HudUrl" "StormRaven OS Ymir HUD & 37-App Command Center"
 New-SrShortcut "$DesktopDir\Check & Install Updates.lnk" "cmd.exe" "/c stormraven update & pause" "Check & Install StormRaven OS + Windows 11 Updates"
 New-SrShortcut "$StartMenuDir\Check & Install Updates.lnk" "cmd.exe" "/c stormraven update & pause" "Check & Install StormRaven OS + Windows 11 Updates"
 New-SrShortcut "$DesktopDir\Sovereign Banking & Check Deposit.lnk" "msedge.exe" "--app=$CloudUrl/Sovereign" "Sovereign Same-Day ACH Transfers & Mobile Check Deposit (mRDC)"
@@ -374,7 +395,7 @@ New-SrShortcut "$DesktopDir\HP w2558hc Display Setup.lnk" "cmd.exe" "/c stormrav
 
 $WinApps = @(
     @{ Name="00 - Sovereign Banking & Check Deposit"; Target="msedge.exe"; Args="--app=$CloudUrl/Sovereign" },
-    @{ Name="01 - StormRaven All 37 Apps"; Target="msedge.exe"; Args="--app=$CloudUrl/?mode=win11" },
+    @{ Name="01 - StormRaven All 37 Apps"; Target="msedge.exe"; Args="--app=$HudUrl" },
     @{ Name="02 - Odin Pantheon Terminal"; Target="cmd.exe"; Args="/k stormraven status" },
     @{ Name="03 - Sovereign AI (Freya & Odin)"; Target="cmd.exe"; Args="/k stormraven ai" },
     @{ Name="04 - Heimdall Security & Luci Key"; Target="cmd.exe"; Args="/k stormraven luci" },
@@ -395,7 +416,7 @@ foreach ($app in $WinApps) {
     New-SrShortcut "$StartMenuDir\$($app.Name).lnk" $app.Target $app.Args $app.Name
 }
 
-Start-Process "msedge.exe" -ArgumentList "--app=$CloudUrl/?mode=win11" -ErrorAction SilentlyContinue
+Start-Process "msedge.exe" -ArgumentList "--app=$HudUrl" -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "=======================================================================" -ForegroundColor Green

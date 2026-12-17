@@ -55,6 +55,27 @@ if (-not (Test-Path $LuciKeyPath)) {
 }
 Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
 
+# 2b. Provision Bifrost gateway token (Heimdall zero-trust). The kernel
+# gateway fail-closes every route when STORMRAVEN_GATEWAY_TOKEN is unset,
+# so generate/persist a per-machine token, publish it as a Machine env var
+# for the kernel + CLI, and hand it to the HUD via URL fragment (never sent
+# to a server; the HUD stores it once and strips it from the address bar).
+$GatewayTokenPath = "$StormRavenRoot\gateway.token"
+if (Test-Path $GatewayTokenPath) {
+    $GatewayToken = (Get-Content $GatewayTokenPath -Raw).Trim()
+} else {
+    $RngBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($RngBytes)
+    $GatewayToken = ($RngBytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    Set-Content -Path $GatewayTokenPath -Value $GatewayToken -Encoding ASCII -NoNewline
+    icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
+}
+[Environment]::SetEnvironmentVariable("STORMRAVEN_GATEWAY_TOKEN", $GatewayToken, "Machine")
+$env:STORMRAVEN_GATEWAY_TOKEN = $GatewayToken
+$HudUrl = "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=$GatewayToken"
+Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEWAY_TOKEN set)" -ForegroundColor Green
+
+
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
@@ -71,8 +92,8 @@ if (Test-Path $LocalBundle) {
     Copy-Item -Path "$PSScriptRoot\drivers\hp-w2558hc\*" -Destination $DriversDir -Recurse -Force -ErrorAction SilentlyContinue
 } else {
     Write-Host "==> [2/7] Downloading StormRaven OS 64-Bit x64 Core Bundle ($ZipUrl)..." -ForegroundColor Cyan
-    & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
-    & curl.exe -fsSL $ShaUrl -o $ShaPath
+    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L --retry 3 -o $ZipPath $ZipUrl
+    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L $ShaUrl -o $ShaPath
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
@@ -166,7 +187,7 @@ if /I "%~1"=="war_room" goto war_room
 if /I "%~1"=="surface" goto surface
 if /I "%~1"=="desktop" goto desktop
 if /I "%~1"=="hp" goto hp
-curl.exe -fsS "%GW%/%~1" 2>nul || curl.exe -fsS "$CloudUrl/%~1"
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/%~1" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/%~1"
 echo.
 exit /b 0
 
@@ -176,7 +197,7 @@ echo Edition:  StormRaven OS for Windows 10 x64 (Surface Tablet/PC · Ymir Editi
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
 echo Luci Key: AUTHORIZED ($LuciKeyPath)
 echo Hardware: 64-Bit (x64) Surface Touch/Pen ^& PixelSense Ready
-curl.exe -fsS "%GW%/health" 2>nul || curl.exe -fsS "$CloudUrl/status"
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/status"
 echo.
 exit /b 0
 
@@ -198,7 +219,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\freya.py" (
     python "$PythonDir\freya.py" %2 %3 %4
 ) else (
-    curl.exe -fsS -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin freya_think\"}"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin freya_think\"}"
     echo.
 )
 exit /b 0
@@ -222,7 +243,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\odin.py" (
     python "$PythonDir\odin.py" %2 %3 %4
 ) else (
-    curl.exe -fsS -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin telemetry\"}"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST "$CloudUrl/command" -H "Content-Type: application/json" -d "{\"command\":\"odin telemetry\"}"
     echo.
 )
 exit /b 0
@@ -233,7 +254,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\demogorgon.py" (
     python "$PythonDir\demogorgon.py" %2 %3 %4
 ) else (
-    curl.exe -fsS "$CloudUrl/api/demogorgon"
+    curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/api/demogorgon"
     echo.
 )
 exit /b 0
@@ -268,7 +289,7 @@ exit /b 0
 Set-Content -Path "$env:SystemRoot\System32\stormraven.cmd" -Value $CliContent -Encoding ASCII
 
 foreach ($rune in @("fehu", "algiz", "isa", "raido")) {
-    $rCmd = "@echo off`r`ncurl.exe -fsS -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
+    $rCmd = "@echo off`r`ncurl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" -X POST `"$CloudUrl/command`" -H `"Content-Type: application/json`" -d `"{\`"command\`":\`"odin $rune\`"}`"`r`necho.`r`n"
     Set-Content -Path "$env:SystemRoot\System32\$rune.cmd" -Value $rCmd -Encoding ASCII
 }
 
@@ -390,8 +411,8 @@ $BrowserCandidates = @(
 $BrowserExe = $BrowserCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($BrowserExe) {
     $HudTarget = $BrowserExe
-    $HudLocalArgs = "--app=http://127.0.0.1:8787/?mode=win10-surface"
-    $HudCloudArgs = "--app=$CloudUrl/?mode=win10-surface"
+    $HudLocalArgs = "--app=$HudUrl"
+    $HudCloudArgs = "--app=$HudUrl"
 } else {
     $HudTarget = "$env:SystemRoot\explorer.exe"
     $HudLocalArgs = "$CloudUrl/?mode=win10-surface"
@@ -433,7 +454,7 @@ foreach ($app in $WinApps) {
 if ($BrowserExe) {
     Start-Process -FilePath $BrowserExe -ArgumentList "--app=$CloudUrl/?mode=win10-surface" -ErrorAction SilentlyContinue
 } else {
-    Start-Process "$CloudUrl/?mode=win10-surface" -ErrorAction SilentlyContinue
+    Start-Process $HudUrl -ErrorAction SilentlyContinue
 }
 
 Write-Host ""
