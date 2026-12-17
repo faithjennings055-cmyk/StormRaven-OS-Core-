@@ -66,9 +66,9 @@ Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEW
 
 
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
-$ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v4.0.0-x64.zip"
+$ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v4.0.2-x64.zip"
 $ShaPath = "$ZipPath.sha256"
 $LocalBundle = Join-Path $PSScriptRoot "bin\StormRaven.Kernel.exe"
 
@@ -80,8 +80,8 @@ if (Test-Path $LocalBundle) {
     Copy-Item -Path "$PSScriptRoot\drivers\hp-w2558hc\*" -Destination $DriversDir -Recurse -Force
 } else {
     Write-Host "==> [2/7] Downloading StormRaven OS Windows 11 Full Bundle ($ZipUrl)..." -ForegroundColor Cyan
-    & curl.exe -fL --retry 3 -o $ZipPath $ZipUrl
-    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L $ShaUrl -o $ShaPath
+    & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
+    & curl.exe -fsSL --retry 3 -o $ShaPath $ShaUrl
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
@@ -92,7 +92,7 @@ if (Test-Path $LocalBundle) {
             $ExpectedHash = ((Get-Content $ShaPath -Raw).Trim() -split "\s+")[0].ToLower()
             $ActualHash   = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
             if (-not $ExpectedHash -or ($ActualHash -ne $ExpectedHash)) {
-                Write-Host "ERROR: SHA-256 mismatch on StormRavenOS-Win11-Full-v4.0.0-x64.zip ($ActualHash != $ExpectedHash)" -ForegroundColor Red
+                Write-Host "ERROR: SHA-256 mismatch on StormRavenOS-Win11-Full-v4.0.2-x64.zip ($ActualHash != $ExpectedHash)" -ForegroundColor Red
                 Remove-Item -Path $ZipPath, $ShaPath -Force -ErrorAction SilentlyContinue
                 exit 1
             }

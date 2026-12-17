@@ -78,7 +78,7 @@ Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEW
 
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win10-x64-Bundle.zip"
 $ShaPath = "$ZipPath.sha256"
@@ -92,8 +92,8 @@ if (Test-Path $LocalBundle) {
     Copy-Item -Path "$PSScriptRoot\drivers\hp-w2558hc\*" -Destination $DriversDir -Recurse -Force -ErrorAction SilentlyContinue
 } else {
     Write-Host "==> [2/7] Downloading StormRaven OS 64-Bit x64 Core Bundle ($ZipUrl)..." -ForegroundColor Cyan
-    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L --retry 3 -o $ZipPath $ZipUrl
-    & curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%"L $ShaUrl -o $ShaPath
+    & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
+    & curl.exe -fsSL --retry 3 -o $ShaPath $ShaUrl
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
