@@ -1,10 +1,10 @@
 ﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    StormRaven OS: Infinity Protocol v3.9.0 — 64-Bit Windows 10 Surface Tablet/PC Edition Installer (No Sovereign)
+    StormRaven OS: Infinity Protocol v4.0.0 — 64-Bit Windows 10 Surface Tablet/PC Edition Installer (No Sovereign)
 .DESCRIPTION
     One-command PowerShell installer for 64-bit Windows 10 (Surface Tablet/PC & Desktop — Sovereign-Free):
-      Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win10.ps1" -OutFile "install-win10.ps1"; Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win10.ps1.sha256" -OutFile "install-win10.ps1.sha256"; $exp=((Get-Content .\install-win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\install-win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-win10.ps1 } else { throw "SHA-256 mismatch" }
+      Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1" -OutFile "Install-StormRaven-Win10.ps1"; Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1.sha256" -OutFile "Install-StormRaven-Win10.ps1.sha256"; $exp=((Get-Content .\Install-StormRaven-Win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\Install-StormRaven-Win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-StormRaven-Win10.ps1 } else { throw "SHA-256 mismatch" }
     Installs:
       1. 64-Bit (x64) Architecture Gate (refuses 32-bit/ARM non-x64 environments cleanly)
       2. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
@@ -35,7 +35,7 @@ $AllAppsDir     = Join-Path $DesktopDir "All-StormRaven-Apps"
 $StartMenuDir   = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StormRaven OS"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v3.9.0 — 64-BIT WINDOWS 10 SURFACE TABLET/PC EDITION" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.0 — 64-BIT WINDOWS 10 SURFACE TABLET/PC EDITION" -ForegroundColor Cyan
 Write-Host "   Infinity Protocol (x64) · Surface Touch/Pen · Ymir HUD · No Sovereign" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
@@ -57,7 +57,7 @@ Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColo
 
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.0/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win10-x64-Bundle.zip"
 $ShaPath = "$ZipPath.sha256"
@@ -74,10 +74,15 @@ if (Test-Path $LocalBundle) {
     & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
     & curl.exe -fsSL $ShaUrl -o $ShaPath
     if (Test-Path $ZipPath) {
+        if (-not (Test-Path $ShaPath)) {
+            Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
+            Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
+            exit 1
+        }
         if (Test-Path $ShaPath) {
             $ExpectedHash = ((Get-Content $ShaPath -Raw).Trim() -split "\s+")[0].ToLower()
             $ActualHash   = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
-            if ($ExpectedHash -and ($ActualHash -ne $ExpectedHash)) {
+            if (-not $ExpectedHash -or ($ActualHash -ne $ExpectedHash)) {
                 Write-Host "ERROR: SHA-256 mismatch on x64 bundle ($ActualHash != $ExpectedHash)" -ForegroundColor Red
                 Remove-Item -Path $ZipPath, $ShaPath -Force -ErrorAction SilentlyContinue
                 exit 1
@@ -166,7 +171,7 @@ echo.
 exit /b 0
 
 :status
-echo === [Hlidskjalf] StormRaven OS: Infinity Protocol v3.9.0 (Windows 10 64-Bit Surface Edition) ===
+echo === [Hlidskjalf] StormRaven OS: Infinity Protocol v4.0.0 (Windows 10 64-Bit Surface Edition) ===
 echo Edition:  StormRaven OS for Windows 10 x64 (Surface Tablet/PC · Ymir Edition · No Sovereign)
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
 echo Luci Key: AUTHORIZED ($LuciKeyPath)
@@ -291,13 +296,13 @@ Set-Content -Path "$env:SystemRoot\System32\sr-install.cmd" -Value $WingetCmd -E
 $WinUpdateCmd = @"
 @echo off
 if /I "%~1"=="--status-json" (
-    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"3.9.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
     exit /b 0
 )
 if /I "%~1"=="--apply-json" (
     UsoClient.exe StartInteractiveScan >nul 2>&1
     winget upgrade --all --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
-    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"3.9.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Surface firmware/driver check + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Surface firmware/driver check + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
     exit /b 0
 )
 echo === StormRaven OS Windows 10 x64 Surface Update Engine ===
@@ -433,7 +438,7 @@ if ($BrowserExe) {
 
 Write-Host ""
 Write-Host "=======================================================================" -ForegroundColor Green
-Write-Host " ✦ STORMRAVEN OS v3.9.0 (WINDOWS 10 64-BIT SURFACE EDITION) IS LIVE!" -ForegroundColor Green
+Write-Host " ✦ STORMRAVEN OS v4.0.0 (WINDOWS 10 64-BIT SURFACE EDITION) IS LIVE!" -ForegroundColor Green
 Write-Host "   • Architecture:   64-Bit (x64) Windows 10 Surface Tablet/PC (No Sovereign)" -ForegroundColor White
 Write-Host "   • Native Kernel:  Running on http://127.0.0.1:8787 (Auto-starts at logon)" -ForegroundColor White
 Write-Host "   • Surface Touch:  Touch Keyboard Auto-Invoke, Pen & Rotation Active" -ForegroundColor White
