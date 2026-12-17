@@ -45,7 +45,7 @@ if (-not (Test-Path $LuciKeyPath)) {
 Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
 
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.0/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaPath = "$ZipPath.sha256"

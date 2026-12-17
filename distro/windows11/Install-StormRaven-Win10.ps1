@@ -57,7 +57,7 @@ Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColo
 
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.0/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.1/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
 $ZipPath = "$env:TEMP\StormRavenOS-Win10-x64-Bundle.zip"
 $ShaPath = "$ZipPath.sha256"
