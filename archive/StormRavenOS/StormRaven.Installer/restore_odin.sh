@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # --- STORMRAVEN OS: ODIN'S RESTORATION (FINAL BUILD v5.0) ---
 # Features: Restores Original Odin Script, Forges Dependencies, Fixes Interactive Shell
 
