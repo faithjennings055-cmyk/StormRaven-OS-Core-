@@ -1,10 +1,10 @@
 ﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    StormRaven OS: Infinity Protocol v3.9.0 — Full Decked-Out Windows 11 Edition Installer
+    StormRaven OS: Infinity Protocol v4.0.0 — Full Decked-Out Windows 11 Edition Installer
 .DESCRIPTION
     One-command PowerShell installer for Windows 11:
-      Invoke-WebRequest -Uri https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win11.ps1 -OutFile install-win11.ps1; $exp=(Invoke-RestMethod https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/install-win11.ps1.sha256).Split()[0]; if((Get-FileHash install-win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\install-win11.ps1 }
+      Invoke-WebRequest -Uri https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1 -OutFile Install-StormRaven-Win11.ps1; $exp=(Invoke-RestMethod https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1.sha256).Split()[0]; if((Get-FileHash Install-StormRaven-Win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\Install-StormRaven-Win11.ps1 }
     Installs:
       1. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
       2. Bifrost HTTP/WS Gateway (:8787) + Local UI Server (:3887) + Windows Scheduled Task auto-start
@@ -28,7 +28,7 @@ $AllAppsDir     = Join-Path $DesktopDir "All-StormRaven-Apps"
 $StartMenuDir   = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StormRaven OS"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v3.9.0 — FULL DECKED-OUT WINDOWS 11 EDITION INSTALLER" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.0 — FULL DECKED-OUT WINDOWS 11 EDITION INSTALLER" -ForegroundColor Cyan
 Write-Host "   Native Win11 Kernel (.exe) · 36 Apps · Ymir HUD · HP w2558hc Driver" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
@@ -45,9 +45,9 @@ if (-not (Test-Path $LuciKeyPath)) {
 Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
 
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
-$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+$ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.0/StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
-$ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v3.9.0-x64.zip"
+$ZipPath = "$env:TEMP\StormRavenOS-Win11-Full-v4.0.0-x64.zip"
 $ShaPath = "$ZipPath.sha256"
 $LocalBundle = Join-Path $PSScriptRoot "bin\StormRaven.Kernel.exe"
 
@@ -62,11 +62,16 @@ if (Test-Path $LocalBundle) {
     & curl.exe -fL --retry 3 -o $ZipPath $ZipUrl
     & curl.exe -fsSL $ShaUrl -o $ShaPath
     if (Test-Path $ZipPath) {
+        if (-not (Test-Path $ShaPath)) {
+            Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
+            Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
+            exit 1
+        }
         if (Test-Path $ShaPath) {
             $ExpectedHash = ((Get-Content $ShaPath -Raw).Trim() -split "\s+")[0].ToLower()
             $ActualHash   = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
-            if ($ExpectedHash -and ($ActualHash -ne $ExpectedHash)) {
-                Write-Host "ERROR: SHA-256 mismatch on StormRavenOS-Win11-Full-v3.9.0-x64.zip ($ActualHash != $ExpectedHash)" -ForegroundColor Red
+            if (-not $ExpectedHash -or ($ActualHash -ne $ExpectedHash)) {
+                Write-Host "ERROR: SHA-256 mismatch on StormRavenOS-Win11-Full-v4.0.0-x64.zip ($ActualHash != $ExpectedHash)" -ForegroundColor Red
                 Remove-Item -Path $ZipPath, $ShaPath -Force -ErrorAction SilentlyContinue
                 exit 1
             }
@@ -145,7 +150,7 @@ echo.
 exit /b 0
 
 :status
-echo === [Hlidskjalf] StormRaven OS Windows 11 Edition v3.9.0 Status ===
+echo === [Hlidskjalf] StormRaven OS Windows 11 Edition v4.0.0 Status ===
 echo Edition:  StormRaven OS for Windows 11 (All-Father / Ymir Edition)
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
 echo Luci Key: AUTHORIZED ($LuciKeyPath)
@@ -274,13 +279,13 @@ Set-Content -Path "$env:SystemRoot\System32\sr-install.cmd" -Value $WingetCmd -E
 $WinUpdateCmd = @"
 @echo off
 if /I "%~1"=="--status-json" (
-    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"3.9.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
     exit /b 0
 )
 if /I "%~1"=="--apply-json" (
     UsoClient.exe StartInteractiveScan >nul 2>&1
     winget upgrade --all --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
-    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"3.9.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
     exit /b 0
 )
 echo === StormRaven OS Windows 11 Update Engine ===
@@ -394,7 +399,7 @@ Start-Process "msedge.exe" -ArgumentList "--app=$CloudUrl/?mode=win11" -ErrorAct
 
 Write-Host ""
 Write-Host "=======================================================================" -ForegroundColor Green
-Write-Host " ✦ STORMRAVEN OS v3.9.0 (WINDOWS 11 EDITION) IS LIVE & DECKED OUT!" -ForegroundColor Green
+Write-Host " ✦ STORMRAVEN OS v4.0.0 (WINDOWS 11 EDITION) IS LIVE & DECKED OUT!" -ForegroundColor Green
 Write-Host "   • Native Kernel:  Running on http://127.0.0.1:8787 (Auto-starts at logon)" -ForegroundColor White
 Write-Host "   • Desktop Apps:   'StormRaven OS' + 'All-StormRaven-Apps' folder on Desktop" -ForegroundColor White
 Write-Host "   • CLI & Runes:    stormraven status | fehu | algiz | isa | raido" -ForegroundColor White
