@@ -191,31 +191,27 @@ namespace StormRaven.Kernel.Ipc
             if (_db != null && !string.IsNullOrWhiteSpace(_schemaSql))
                 _db.EnsureSchema(_schemaSql);
 
+            // Loopback by default (Heimdall zero-trust). LAN bind only when
+            // STORMRAVEN_GATEWAY_LAN=1 AND a gateway token is set; otherwise
+            // refuse the LAN bind and stay local. Mirrors the Python gateway.
+            var lanRequested = Environment.GetEnvironmentVariable("STORMRAVEN_GATEWAY_LAN") == "1";
+            var lanAllowed = lanRequested && !string.IsNullOrEmpty(_authToken);
+            if (lanRequested && !lanAllowed)
+                Console.Error.WriteLine("[Bifrost] STORMRAVEN_GATEWAY_LAN=1 but STORMRAVEN_GATEWAY_TOKEN is not set; binding loopback only.");
             _listener = new HttpListener();
+            _listener.Prefixes.Add(lanAllowed ? $"http://+:{_port}/" : $"http://127.0.0.1:{_port}/");
             try
             {
-                // Attempt universal binding (0.0.0.0 / +) to make it accessible to all platforms on the LAN
-                _listener.Prefixes.Add($"http://+:{_port}/");
                 _listener.Start();
             }
-            catch (HttpListenerException)
+            catch (HttpListenerException) when (lanAllowed)
             {
+                // Wildcard bind refused (e.g. missing URL ACL): fall back to
+                // loopback rather than failing open or crashing.
                 _listener.Close();
-                // Fallback for Linux/macOS where '*' is the standard wildcard
-                try
-                {
-                    _listener = new HttpListener();
-                    _listener.Prefixes.Add($"http://*:{_port}/");
-                    _listener.Start();
-                }
-                catch
-                {
-                    _listener.Close();
-                    // Final fallback to loopback if all else fails
-                    _listener = new HttpListener();
-                    _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
-                    _listener.Start();
-                }
+                _listener = new HttpListener();
+                _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
+                _listener.Start();
             }
 
             var t = new Thread(ListenLoop) { IsBackground = true, Name = "BifrostGateway" };
@@ -286,6 +282,17 @@ namespace StormRaven.Kernel.Ipc
                     }
                     var wsCtx = await ctx.AcceptWebSocketAsync(null);
                     await HandleSocket(wsCtx.WebSocket);
+                    return;
+                }
+
+                // CORS preflight carries no data and no credentials; answer it
+                // before the auth gate so the HUD (served from GitHub Pages or
+                // a local file) can make its authenticated call.
+                if (ctx.Request.HttpMethod == "OPTIONS")
+                {
+                    AddCorsHeaders(ctx);
+                    ctx.Response.StatusCode = 204;
+                    ctx.Response.Close();
                     return;
                 }
 
@@ -905,11 +912,28 @@ namespace StormRaven.Kernel.Ipc
         private static object Ok(object data) => new { ok = true, data };
         private static object Error(string code, string message) => new { ok = false, error = new { code, message } };
 
+
+        // Scoped CORS: reflect only loopback origins and the project's
+        // GitHub Pages HUD origin. Auth still required on every real route.
+        private static void AddCorsHeaders(HttpListenerContext ctx)
+        {
+            var origin = ctx.Request.Headers["Origin"] ?? "";
+            var allowed = origin.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                || origin.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
+                || origin.Equals("https://faithjennings055-cmyk.github.io", StringComparison.OrdinalIgnoreCase);
+            if (!allowed) return;
+            ctx.Response.Headers["Access-Control-Allow-Origin"] = origin;
+            ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+            ctx.Response.Headers["Access-Control-Allow-Headers"] = "Content-Type, Accept, Authorization, X-StormRaven-Token";
+            ctx.Response.Headers["Vary"] = "Origin";
+        }
+
         private static async Task WriteJson(HttpListenerContext ctx, object payload, int status = 200)
         {
             ctx.Response.StatusCode = status;
             ctx.Response.ContentType = "application/json";
             ctx.Response.Headers["X-Bifrost-Bridge"] = "sr.bridge.mobile.v1";
+            AddCorsHeaders(ctx);
             var json = JsonSerializer.Serialize(payload, JsonOpts);
             var bytes = Encoding.UTF8.GetBytes(json);
             ctx.Response.ContentLength64 = bytes.Length;

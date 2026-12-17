@@ -17,7 +17,20 @@
     return '';
   })();
 
+  // Gateway token bootstrap: installer opens the HUD with #token=<token> in
+  // the fragment (never sent to a server). Persist once, strip from URL.
+  (function () {
+    try {
+      var m = /[#&]token=([^&]+)/.exec(window.location.hash || '');
+      if (m) {
+        localStorage.setItem('sr.gatewayToken', decodeURIComponent(m[1]));
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch (e) {}
+  })();
+
   var store = {
+    get token() { return localStorage.getItem('sr.gatewayToken') || ''; },
     get url() { return localStorage.getItem('sr.serverUrl') || defaultOrigin; },
     set url(v) {
       if (!v) localStorage.removeItem('sr.serverUrl');
@@ -50,12 +63,20 @@
       seen[u] = true;
       return true;
     });
-    var reqOpts = Object.assign({ headers: { 'Accept': 'application/json' } }, opts || {});
+    var headers = { 'Accept': 'application/json' };
+    if (store.token) headers['X-StormRaven-Token'] = store.token;
+    var reqOpts = Object.assign({}, opts || {});
+    reqOpts.headers = Object.assign(headers, (opts && opts.headers) || {});
     function tryNext(idx) {
       if (idx >= targets.length) {
         return Promise.reject(new Error('offline — cannot reach kernel'));
       }
       return fetch(targets[idx] + path, reqOpts).then(function (r) {
+        if (r.status === 401 && !state.tokenPrompted) {
+          state.tokenPrompted = true;
+          var t = window.prompt('Gateway token required. Paste the token from C:\\ProgramData\\StormRaven\\gateway.token on the StormRaven machine:');
+          if (t) { localStorage.setItem('sr.gatewayToken', t.trim()); return api(path, opts); }
+        }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).catch(function () {
@@ -309,6 +330,7 @@
     if (!baseUrl()) return;
     try { if (state.ws) state.ws.close(); } catch (e) {}
     var wsUrl = baseUrl().replace(/^http/, 'ws') + '/ws';
+    if (store.token) wsUrl += '?token=' + encodeURIComponent(store.token);
     var ws;
     try { ws = new WebSocket(wsUrl); } catch (e) { return; }
     state.ws = ws;
