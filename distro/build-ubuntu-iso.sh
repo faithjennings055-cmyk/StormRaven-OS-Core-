@@ -98,6 +98,7 @@ if ! command -v debootstrap >/dev/null 2>&1 || \
    ! command -v mksquashfs >/dev/null 2>&1 || \
    ! command -v xorriso >/dev/null 2>&1 || \
    ! command -v grub-mkrescue >/dev/null 2>&1 || \
+   ! command -v mformat >/dev/null 2>&1 || \
    [ ! -d /usr/lib/grub/x86_64-efi ] || \
    [ ! -d /usr/lib/grub/i386-pc ]; then
   $SUDO apt-get update -qq
@@ -315,7 +316,7 @@ apt-get install -y --no-install-recommends \
 if true; then
   echo "==> Installing Google Chrome in chroot (signed apt repo)..."
   install -d -m 0755 /etc/apt/keyrings
-  wget -qO- https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg
+  wget -qO- https://dl.google.com/linux/linux_signing_key.pub | gpg --batch --yes --dearmor -o /etc/apt/keyrings/google-chrome.gpg
   echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
   apt-get update -qq
   apt-get install -y --no-install-recommends google-chrome-stable
@@ -914,7 +915,31 @@ fi
 cp -f "${ISO_STAGING}/boot/grub/grub.cfg" "${ISO_STAGING}/EFI/BOOT/grub.cfg"
 
 echo "==> [7/7] Building hybrid BIOS/UEFI bootable ISO: ${OUTPUT_ISO}..."
-grub-mkrescue -o "${OUTPUT_ISO}" "${ISO_STAGING}" -- -volid "STORMRAVEN_2604"
+# grub-mkrescue builds the EFI FAT image via mtools/mformat, which can fail
+# with "mformat: Can't open /dev/loopN: No such file or directory" on CI
+# runners where loop device nodes are missing/stale (run 49957747263, tiny).
+# Ensure loop nodes exist, then retry: the failure is transient allocation,
+# not staging content (the parallel ubuntu job built the same staging fine).
+$SUDO modprobe loop 2>/dev/null || true
+for _sr_loop in $(seq 0 15); do
+  if [ ! -b "/dev/loop${_sr_loop}" ]; then
+    $SUDO mknod -m 660 "/dev/loop${_sr_loop}" b 7 "${_sr_loop}" 2>/dev/null || true
+  fi
+done
+_sr_grub_ok=0
+for _sr_attempt in 1 2 3; do
+  if grub-mkrescue -o "${OUTPUT_ISO}" "${ISO_STAGING}" -- -volid "STORMRAVEN_2604"; then
+    _sr_grub_ok=1
+    break
+  fi
+  echo "WARNING: grub-mkrescue attempt ${_sr_attempt} failed; retrying..." >&2
+  rm -f "${OUTPUT_ISO}"
+  sleep 5
+done
+if [ "${_sr_grub_ok}" != "1" ]; then
+  echo "ERROR: grub-mkrescue failed after 3 attempts" >&2
+  exit 1
+fi
 ISO_SHA="$(sha256sum "${OUTPUT_ISO}" | awk '{print $1}')"
 echo "${ISO_SHA}  $(basename "${OUTPUT_ISO}")" > "${OUTPUT_ISO}.sha256"
 
