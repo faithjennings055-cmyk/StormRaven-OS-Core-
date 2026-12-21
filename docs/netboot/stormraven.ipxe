@@ -1,24 +1,23 @@
 #!ipxe
-# StormRaven OS netboot menu — chain from netboot.xyz or any iPXE:
+# StormRaven OS netboot menu - chain from netboot.xyz or any iPXE:
 #   chain https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/netboot/stormraven.ipxe
+# Status 2026-12-20: no netbootable image is published. The verified Ubuntu
+# ISO ships as split release parts (GitHub 2 GiB asset cap), which iPXE
+# sanboot cannot join, and the shipped Tiny ISO kernel-panicked in VM tests.
+# This menu therefore offers no ISO boot rather than a dead 404 link.
+# Downloads: https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/
 :start
-menu StormRaven OS — Infinity Protocol
-item ubuntu StormRaven OS Ubuntu Edition (1.7 GB ISO, GitHub Releases)
-item tiny   StormRaven OS Tiny Edition (ISO, GitHub Releases)
-item shell  iPXE shell
+menu StormRaven OS - no netbootable image published yet
+item info Why there is no ISO entry
+item shell iPXE shell
 choose target || goto shell
 goto ${target}
-:ubuntu
-sanboot --no-describe https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Ubuntu-26.04-amd64.iso || goto failed
-goto start
-:tiny
-sanboot --no-describe https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso || goto failed
+:info
+echo Ubuntu ISO is split into parts on GitHub Releases; iPXE cannot join parts.
+echo Tiny is held after a kernel panic in VM testing.
+echo Download and join the ISO from the StormRaven download page instead.
+prompt
 goto start
 :shell
 shell
-goto start
-:failed
-echo Boot failed. Check network/DHCP and that the release asset exists.
-echo If the menu loaded but the ISO will not start in UEFI mode, retry with firmware set to Legacy/CSM.
-prompt
 goto start
