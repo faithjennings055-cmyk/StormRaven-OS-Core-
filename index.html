@@ -44,41 +44,54 @@
   <p class="tag">Pick the one that matches your computer. That's the only decision.</p>
 
   <section class="card">
-    <h2>StormRaven OS — Ubuntu Edition</h2>
-    <p class="sub">Ubuntu 26.04 LTS · GNOME · amd64 · 1.7 GB</p>
-    <p class="blurb">The full desktop OS. Boots live from USB. Ubuntu GNOME with the
-      StormRaven theme, plus VPN, virtual machines, forensic tools and terminal.</p>
-    <p class="best">Best for: laptops and desktops with 4GB+ RAM</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v3.9.0-artifacts">Download the 2 parts</a>
+    <h2>StormRaven OS — Ubuntu Edition v4.0.3 (live only)</h2>
+    <p class="sub">Ubuntu 26.04 · amd64 · 2,148,798,464-byte ISO in 2 parts</p>
+    <p class="blurb">VM boot-verified 2026-12-17 (UEFI QEMU/OVMF, desktop, zero failed
+      units). Internal GRUB/telemetry branding still reports v3.9.0.</p>
+    <p class="warn"><strong>LIVE ONLY — do not use the in-ISO installer.</strong>
+      Install-to-disk testing (2026-12-20) found the in-ISO installer broken and
+      dangerous: missing whiptail, mkfs.vfat, GRUB and kernel pieces, it can erase a
+      disk and still claim success. Boot the live session only; do not install to disk.</p>
+    <p class="best">Best for: laptops and desktops with 4GB+ RAM, live USB use</p>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.part00">Part 1 (1,992,294,400 B)</a>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.part01">Part 2 (156,504,064 B)</a>
+    <p class="hint"><a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.sha256">.sha256</a> ·
+      <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/SHA256SUMS.txt">SHA256SUMS.txt</a> ·
+      <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/v4.0.3">v4.0.3 release</a></p>
     <details>
-      <summary>This build is split into parts — how to rejoin</summary>
-      <p class="hint">Download both parts into one folder, then:</p>
-      <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part* &gt; StormRavenOS-Ubuntu-26.04-amd64.iso</pre>
-      <p class="label">Then check it</p>
-      <pre>sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
+      <summary>Join the parts and check before flashing</summary>
+      <pre>cat StormRavenOS-Ubuntu-26.04-amd64.iso.part00 StormRavenOS-Ubuntu-26.04-amd64.iso.part01 &gt; StormRavenOS-Ubuntu-26.04-amd64.iso
+sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256</pre>
+      <p class="hint">Windows: <code>copy /b StormRavenOS-Ubuntu-26.04-amd64.iso.part00+StormRavenOS-Ubuntu-26.04-amd64.iso.part01 StormRavenOS-Ubuntu-26.04-amd64.iso</code>
+        then <code>certutil -hashfile StormRavenOS-Ubuntu-26.04-amd64.iso SHA256</code>.
+        Expected ISO SHA-256: <code class="sha">3204d2a0b40f91038895b403c39a20e50baf985f69336f3bcf5be41d3921463d</code></p>
     </details>
   </section>
 
   <section class="card">
-    <h2>StormRaven OS — Windows 11 Edition</h2>
-    <p class="sub">Windows 11 25H2 · x64</p>
-    <p class="blurb">A custom Windows 11 installer with the StormRaven extras built in.
-      TPM and Secure Boot checks are already bypassed, so it installs on older PCs too.</p>
-    <p class="best">Best for: PCs that need Windows, or dual-boot setups</p>
-    <p class="warn">Flash this one with Rufus or balenaEtcher only. Do not use dd or copy it
-      onto the stick: this file has no partition table of its own, so a raw copy will not boot.</p>
-    <a class="btn alt" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases">See the release page</a>
-    <p class="hint">This build is 7.25 GB in 4 parts. Download all four parts plus the join script into one folder and run <code>bash join-StormRavenOS-Win11-Ymir-Edition.iso.sh</code>. Expected SHA-256: <code class="sha">339aba84ac60b291c3fb80df86d2a430a0aba5b9f592693738fa89e9d4c5fc6a</code></p>
+    <h2>StormRaven OS — Windows (v4.0.2 bundle)</h2>
+    <p class="sub">Windows 10/11 · x64 · 35,090,130 bytes · zip, not an ISO</p>
+    <p class="blurb">The current published Windows download: the v4.0.2 StormRaven bundle
+      for an existing Windows install. There is no boot-verified StormRaven Windows ISO:
+      4-part Windows 11 Ymir ISO assets (7,252,258,816 bytes total) exist on the
+      v3.9.0-artifacts release, but boot and install were never verified, so they are
+      not offered here as a working installer.</p>
+    <p class="best">Best for: PCs already running Windows</p>
+    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip">Download v4.0.2 bundle (35 MB)</a>
+    <p class="hint">Verify before use — SHA-256:
+      <code class="sha">f5806a000644aa479f2a0c9a331da77b48fef6e1945b66f6ebfe96acaaad38af</code>
+      Sidecar: <a href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip.sha256">.sha256</a></p>
   </section>
 
   <section class="card">
-    <h2>StormRaven OS — Tiny Edition</h2>
-    <p class="sub">Console only · 32-bit UEFI · 469 MB</p>
-    <p class="blurb">The small build for old low-RAM machines and 32-bit UEFI tablets.
-      Same idea, much smaller footprint. No graphical desktop, by design, to keep RAM use low.</p>
-    <p class="best">Best for: older 32-bit PCs, 2GB RAM machines</p>
-    <a class="btn" href="https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v3.9.0-artifacts/StormRavenOS-Tiny-32bit-UEFI.iso">Download 469 MB</a>
-    <p class="hint">This is a single ISO. Verify before flashing — expected SHA-256: <code class="sha">b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a</code></p>
+    <h2>StormRaven OS — Tiny Edition (held)</h2>
+    <p class="sub">Not currently offered for download</p>
+    <p class="blurb">The shipped 469,303,296-byte Tiny ISO (SHA-256
+      b09faf361f84d709efa3cfde0f0d059501efdde869010a8bc4a4753de223391a) kernel-panicked
+      ("Attempted to kill init") in both UEFI and BIOS VM tests on 2026-12-16, so it is
+      no longer linked as a working build. A newer build boots, but it is about 2 GB with
+      the same desktop as the Ubuntu edition — not a distinct Tiny edition yet. This card
+      returns when a distinct Tiny image is boot-verified and published.</p>
   </section>
 
   <h2 class="section">How to put it on a USB stick</h2>
@@ -92,8 +105,7 @@
     <li><strong>Linux:</strong> run <code>lsblk</code> to find your stick, then
       <code>sudo dd if=THE-FILE.iso of=/dev/sdX bs=4M status=progress</code>
       (replace <code>/dev/sdX</code> with your stick, and never with a drive that has data on it).
-      This works for the two StormRaven OS builds. If you picked the <strong>Windows 11</strong>
-      file, use balenaEtcher instead: dd does not work on Windows installer images.</li>
+      The Windows v4.0.2 download is a zip bundle for an existing Windows install, not a bootable ISO — do not flash it.</li>
     <li><strong>Then boot it:</strong> restart the computer with the stick plugged in and
       tap the boot-menu key as it powers on: <strong>F12</strong>, <strong>F9</strong> or
       <strong>Esc</strong> on most PCs, <strong>hold Volume-Down</strong> on a Surface.
@@ -102,7 +114,7 @@
 
   <div class="note">
     Nothing here touches your files until you choose to install. Booting from the USB runs
-    the live system only. To install, pick "Install" from the boot menu or from the desktop.
+    the live system only. LIVE ONLY: do not use the in-ISO installer — install-to-disk testing found it broken and dangerous (can erase a disk and claim success).
   </div>
 
   <h2 class="section">Phone apps</h2>

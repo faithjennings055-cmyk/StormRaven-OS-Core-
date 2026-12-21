@@ -1,15 +1,24 @@
 {
-  "name": "StormRaven OS Mobile",
+  "name": "StormRaven OS 4.0.4 Ymir HUD",
   "short_name": "StormRaven",
-  "description": "StormRaven OS Mobile — Ubuntu 26.04 LTS kernel status, Edge tabs, Odin Python Pantheon, and decision console.",
+  "description": "Ymir HUD for StormRaven OS: Infinity Protocol 4.0.4 \u2014 live local Bifrost gateway telemetry and verified Pantheon actions.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#07030a",
   "theme_color": "#07030a",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }

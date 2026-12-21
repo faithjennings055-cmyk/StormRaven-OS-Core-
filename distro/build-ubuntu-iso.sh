@@ -63,11 +63,41 @@ assert_safe_rm_path() {
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# Edition selection. CI has always invoked Tiny as `--tiny` (falling back to
+# TINY=1), but this script used to ignore both, so "Tiny" was simply a
+# second build of the full Ubuntu edition under the Ubuntu ISO name. Honour
+# both spellings here, and give Tiny its own work dir (so a cached full-edition
+# chroot can never be reused as Tiny) and its own ISO filename.
+TINY="${TINY:-0}"
+for _sr_arg in "$@"; do
+  case "${_sr_arg}" in
+    --tiny) TINY=1 ;;
+  esac
+done
+export TINY
 # Use /var/tmp (disk-backed) instead of /tmp (which is a RAM tmpfs on Ubuntu 26.04/26.04)
-WORK_DIR="${WORK_DIR:-/var/tmp/stormraven-ubuntu-build}"
+if [ "${TINY}" = "1" ]; then
+  WORK_DIR="${WORK_DIR:-/var/tmp/stormraven-tiny-build}"
+  OUTPUT_ISO="${OUTPUT_ISO:-${REPO_ROOT}/StormRavenOS-Tiny-26.04-amd64.iso}"
+else
+  WORK_DIR="${WORK_DIR:-/var/tmp/stormraven-ubuntu-build}"
+  OUTPUT_ISO="${OUTPUT_ISO:-${REPO_ROOT}/StormRavenOS-Ubuntu-26.04-amd64.iso}"
+fi
 CHROOT_DIR="${WORK_DIR}/chroot"
 ISO_STAGING="${WORK_DIR}/iso"
-OUTPUT_ISO="${OUTPUT_ISO:-${REPO_ROOT}/StormRavenOS-Ubuntu-26.04-amd64.iso}"
+echo "==> Edition: $([ "${TINY}" = "1" ] && echo Tiny || echo Ubuntu) -> ${OUTPUT_ISO}"
+# Single source of truth for the StormRaven version: repo-root VERSION.
+# Stamped into the rootfs as /etc/stormraven-version below; os-release, GRUB,
+# .disk/info and runtime telemetry (gateway Python, BifrostGateway.cs,
+# stormraven-installer) all derive from it. Fail closed on a bad VERSION
+# rather than shipping another ISO that calls itself v3.9.x.
+STORMRAVEN_VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")"
+case "${STORMRAVEN_VERSION}" in
+  [0-9]*.[0-9]*.[0-9]*) : ;;
+  *) echo "ERROR: repo-root VERSION '${STORMRAVEN_VERSION}' is not X.Y.Z. Aborting." >&2; exit 1 ;;
+esac
+export STORMRAVEN_VERSION
+echo "==> StormRaven OS version: ${STORMRAVEN_VERSION} (from repo-root VERSION)"
 UBUNTU_SUITE="resolute"
 UBUNTU_MIRROR="${UBUNTU_MIRROR:-http://archive.ubuntu.com/ubuntu/}"
 UBUNTU_SECURITY_MIRROR="${UBUNTU_SECURITY_MIRROR:-http://security.ubuntu.com/ubuntu/}"
@@ -215,6 +245,25 @@ apt-get install -y --no-install-recommends \
   libssl3t64 \
   less \
   nano
+# Disk-installer tools, in the CHROOT (both editions). Root cause of the
+# 2026-12-20 VM-proven broken installer: grub-*/dosfstools were installed on
+# the build host only (for grub-mkrescue), so the live ISO had no whiptail,
+# no mkfs.vfat and no grub-install/update-grub/efibootmgr at all.
+apt-get install -y --no-install-recommends \
+  whiptail \
+  dosfstools \
+  parted \
+  rsync \
+  e2fsprogs \
+  grub-common \
+  grub2-common \
+  grub-pc-bin \
+  grub-efi-amd64 \
+  grub-efi-amd64-bin \
+  grub-efi-amd64-signed \
+  shim-signed \
+  efibootmgr \
+  os-prober
 locale-gen en_US.UTF-8 || true
 EOF
 
@@ -229,7 +278,12 @@ apt-get install -y --no-install-recommends \
   wireguard-tools \
   ufw
 
+if [ "${TINY}" != "1" ]; then
 # --- Built-in VM capabilities (KVM/QEMU + libvirt + virt-manager) ---
+# Full edition only: QEMU/libvirt/virt-manager/OVMF, the forensic suite and
+# Ubuntu GNOME below are the bulk of the ~2 GB ISO. Tiny keeps the session
+# that actually boots by default (Openbox Ethereal Void + GTK Ymir HUD,
+# VM-verified 2026-12-17), the gateway, Pantheon and the installer.
 apt-get install -y --no-install-recommends \
   qemu-system-x86 \
   qemu-utils \
@@ -273,7 +327,56 @@ apt-get install -y --no-install-recommends \
   fonts-inter \
   fonts-jetbrains-mono \
   xterm || true
+fi
 
+if [ "${TINY}" = "1" ]; then
+# --- Tiny desktop: Ethereal Void (Openbox) + Ymir HUD, nothing else ---
+# python3-gi/gir1.2-gtk-3.0 are named explicitly because the HUD
+# (stormraven-shell-window, GTK 3) previously got them only as transitive
+# deps of GNOME/virt-manager; dropping GNOME without naming them would
+# ship a desktop with no HUD. Same for wpasupplicant (NetworkManager Wi-Fi
+# under --no-install-recommends) and the installer tools stormraven-installer
+# shells out to. No display manager: the tty1 autologin fallback in
+# ~/.bash_profile starts Xorg/Openbox directly, which is the verified path.
+# Deliberately absent vs full: GNOME/gdm3/lightdm, Chrome, Falkon/QtWebEngine,
+# CUPS, SANE, PipeWire, ffmpeg, Timeshift. All are one apt-get away online.
+apt-get install -y --no-install-recommends \
+  xorg \
+  xinit \
+  x11-xserver-utils \
+  xserver-xorg-video-fbdev \
+  xserver-xorg-video-vesa \
+  xserver-xorg-video-amdgpu \
+  xserver-xorg-video-intel \
+  xserver-xorg-video-nouveau \
+  xserver-xorg-legacy \
+  openbox \
+  xterm \
+  feh \
+  python3-gi \
+  gir1.2-gtk-3.0 \
+  dbus-x11 \
+  fonts-dejavu-core \
+  network-manager \
+  wpasupplicant \
+  bluez \
+  unzip \
+  zip \
+  rsync \
+  gnupg \
+  openssh-client \
+  openssh-server \
+  unattended-upgrades \
+  libnss-systemd \
+  parted \
+  dosfstools \
+  e2fsprogs \
+  efibootmgr \
+  grub-common \
+  grub-pc-bin \
+  grub-efi-amd64-bin \
+  whiptail
+else
 # --- Modern desktop baseline & Ethereal Void Graphical Desktop UI (#26, #48) ---
 # falkon's postinst symlinks into /usr/share/qt5 without creating the parent dir (resolute packaging bug)
 mkdir -p /usr/share/qt5 /usr/share/hunspell-bdic
@@ -326,6 +429,7 @@ if true; then
     echo "WARNING: google-chrome binary not found after install"
   fi
 fi
+fi
 
 apt-get clean
 EOF
@@ -354,6 +458,8 @@ fi
 
 # Copy includes.chroot tree (/etc, /opt/stormraven, /usr/local/bin/stormraven)
 $SUDO cp -a "${SCRIPT_DIR}/live-build/config/includes.chroot/." "${CHROOT_DIR}/"
+# Stamp the centralized version AFTER the static tree copy so nothing stale wins.
+echo "${STORMRAVEN_VERSION}" | $SUDO tee "${CHROOT_DIR}/etc/stormraven-version" >/dev/null
 
 # Ensure latest Python Pantheon and Webapp files are in /opt/stormraven/
 $SUDO mkdir -p "${CHROOT_DIR}/opt/stormraven/python" "${CHROOT_DIR}/opt/stormraven/webapp"
@@ -368,6 +474,7 @@ fi
 # StormRaven.Kernel is built from source in step 5.1
 $SUDO chmod +x "${CHROOT_DIR}/opt/stormraven/StormRaven.Kernel"
 $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven"
+$SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven-installer"
 $SUDO chmod +x "${CHROOT_DIR}/usr/local/bin/stormraven-local-gateway" "${CHROOT_DIR}/usr/local/bin/stormraven-desktop-session" "${CHROOT_DIR}/usr/local/bin/stormraven-vpn" "${CHROOT_DIR}/usr/local/bin/stormraven-vm" "${CHROOT_DIR}/usr/local/bin/stormraven-forensics" 2>/dev/null || true
 
 # GitHub-hosted updates only; no third-party CLI preinstall.
@@ -684,6 +791,19 @@ cat > /home/ubuntu/.bash_profile <<'PROFILE'
 if [ -f "$HOME/.bashrc" ]; then
   . "$HOME/.bashrc"
 fi
+# GRUB "Install Directly to Disk" / rescue entries pass stormraven.mode=install.
+# Nothing read that flag before (2026-12-20 VM test: the entry just booted live),
+# because this generated profile overwrote the includes.chroot one that had a
+# handler. Honour it here, once, on a local console.
+if grep -q "stormraven.mode=install" /proc/cmdline 2>/dev/null && [ -z "${DISPLAY:-}" ] && [ ! -f /tmp/.stormraven-installer-launched ]; then
+  case "$(tty 2>/dev/null || true)" in
+    /dev/tty1|/dev/ttyS0)
+      touch /tmp/.stormraven-installer-launched
+      echo "[StormRaven OS] stormraven.mode=install: launching disk installer..."
+      sudo /usr/local/bin/stormraven-installer || echo "[StormRaven OS] Installer exited; live session continues."
+      ;;
+  esac
+fi
 # Only fall back to the Openbox "Ethereal Void" session when no display
 # manager is up. gdm3 now owns the graphical session, so without this check an
 # autologin shell on tty1 would start a second X server and collide with the
@@ -759,12 +879,13 @@ cat > /etc/hosts <<'HOSTS'
 ::1         localhost ip6-localhost ip6-loopback
 HOSTS
 
-# Re-apply StormRaven OS: Infinity Protocol v3.9.4 (Ubuntu 26.04 LTS) /usr/lib/os-release & /etc/os-release
+# Re-apply os-release from /etc/stormraven-version (stamped from repo VERSION)
+SR_VERSION="$(cat /etc/stormraven-version 2>/dev/null || echo 4.0.4)"
 rm -f /etc/os-release /usr/lib/os-release
-cat > /usr/lib/os-release <<'OSREL'
-PRETTY_NAME="StormRaven OS: Infinity Protocol v3.9.4 (Ubuntu 26.04 LTS)"
+cat > /usr/lib/os-release <<OSREL
+PRETTY_NAME="StormRaven OS: Infinity Protocol v${SR_VERSION} (Ubuntu 26.04 LTS)"
 NAME="StormRaven OS"
-VERSION_ID="3.9.4"
+VERSION_ID="${SR_VERSION}"
 VERSION="26.04 LTS (Resolute Raccoon)"
 VERSION_CODENAME=resolute
 ID=stormraven
@@ -778,11 +899,11 @@ LOGO=stormraven
 OSREL
 ln -sf ../usr/lib/os-release /etc/os-release
 
-cat > /etc/lsb-release <<'LSBREL'
+cat > /etc/lsb-release <<LSBREL
 DISTRIB_ID=StormRaven
 DISTRIB_RELEASE=26.04
 DISTRIB_CODENAME=resolute
-DISTRIB_DESCRIPTION="StormRaven OS: Infinity Protocol v3.9.4 (Ubuntu 26.04 LTS)"
+DISTRIB_DESCRIPTION="StormRaven OS: Infinity Protocol v${SR_VERSION} (Ubuntu 26.04 LTS)"
 LSBREL
 
 # Install Plymouth and set the StormRaven Void theme inside chroot
@@ -816,6 +937,41 @@ EOF
 
 # Unmount chroot virtual filesystems before mksquashfs
 cleanup_mounts
+
+if [ "${TINY}" = "1" ]; then
+  echo "==> [5.9/7] Tiny prune (docs/locales/apt lists/build caches)..."
+  $SUDO du -sh "${CHROOT_DIR}" || true
+  # Units the shared config step links unconditionally but Tiny does not
+  # install: dangling wants-symlinks would log load failures at boot.
+  $SUDO rm -f "${CHROOT_DIR}/etc/systemd/system/multi-user.target.wants/libvirtd.service" \
+              "${CHROOT_DIR}/etc/systemd/system/multi-user.target.wants/cups.service"
+  # Apt lists are kept in the full edition so apt-cache works offline-first;
+  # Tiny trades that for size (first online apt-get update restores them).
+  $SUDO rm -rf "${CHROOT_DIR}/var/lib/apt/lists"
+  $SUDO mkdir -p "${CHROOT_DIR}/var/lib/apt/lists/partial"
+  # Docs/man/info, keeping every copyright file.
+  $SUDO find "${CHROOT_DIR}/usr/share/doc" -type f ! -name copyright -delete 2>/dev/null || true
+  $SUDO rm -rf "${CHROOT_DIR}/usr/share/man" "${CHROOT_DIR}/usr/share/info" \
+               "${CHROOT_DIR}/usr/share/lintian" "${CHROOT_DIR}/usr/share/gtk-doc" \
+               "${CHROOT_DIR}/usr/share/help"
+  # Locales: the live session is en_US.UTF-8 (locale-gen above); keep en*.
+  if [ -d "${CHROOT_DIR}/usr/share/locale" ]; then
+    $SUDO find "${CHROOT_DIR}/usr/share/locale" -mindepth 1 -maxdepth 1 \
+      ! -name 'en*' ! -name 'C*' ! -name 'locale.alias' -exec rm -rf {} + 2>/dev/null || true
+  fi
+  # Plymouth: only our theme (already baked into the initramfs) + text fallbacks.
+  if [ -d "${CHROOT_DIR}/usr/share/plymouth/themes" ]; then
+    $SUDO find "${CHROOT_DIR}/usr/share/plymouth/themes" -mindepth 1 -maxdepth 1 \
+      ! -name 'stormraven-void' ! -name 'details' ! -name 'text' ! -name 'default.plymouth' \
+      -exec rm -rf {} + 2>/dev/null || true
+  fi
+  # Webapp runtime is the static export; node_modules/.next build cache only
+  # land here when the export was missing and the source tree was copied.
+  $SUDO rm -rf "${CHROOT_DIR}/opt/stormraven/webapp/node_modules" \
+               "${CHROOT_DIR}/opt/stormraven/webapp/.next/cache"
+  $SUDO find "${CHROOT_DIR}/opt/stormraven" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+  $SUDO du -sh "${CHROOT_DIR}" || true
+fi
 
 echo "==> [6/7] Packing squashfs rootfs and staging kernel + initrd..."
 VMLINUZ="$(ls -1 "${CHROOT_DIR}"/boot/vmlinuz-* | sort -V | tail -n 1)"
@@ -857,13 +1013,13 @@ else
     terminal_output console serial
 fi
 
-menuentry "Try or Install StormRaven OS 26.04 LTS (v3.9.0 - Linux 7.0 HWE)" {
+menuentry "Try or Install StormRaven OS 26.04 LTS (v__STORMRAVEN_VERSION__ - Linux 7.0 HWE)" {
     echo "Rousing the raven... [Linux 7.0.0-42-generic HWE + 2011-2026 Firmware + Try/Install]"
     linux /casper/vmlinuz boot=casper quiet splash console=tty0 console=ttyS0,115200n8
     initrd /casper/initrd
 }
 
-menuentry "Install StormRaven OS 26.04 LTS Directly to Disk (v3.9.0 Installer)" {
+menuentry "Install StormRaven OS 26.04 LTS Directly to Disk (v__STORMRAVEN_VERSION__ Installer)" {
     echo "Launching StormRaven OS Bare-Metal Disk Installer..."
     linux /casper/vmlinuz boot=casper stormraven.mode=install console=tty0 console=ttyS0,115200n8
     initrd /casper/initrd
@@ -882,8 +1038,9 @@ menuentry "StormRaven OS 26.04 - Boot Rescue, GParted & Forensics Mode" {
 }
 EOF
 
+sed -i "s/__STORMRAVEN_VERSION__/${STORMRAVEN_VERSION}/g" "${ISO_STAGING}/boot/grub/grub.cfg"
 mkdir -p "${ISO_STAGING}/.disk" "${ISO_STAGING}/EFI/BOOT"
-echo "StormRaven OS: Infinity Protocol v3.9.4 (Ubuntu 26.04 LTS) - Release amd64 ($(date -u +%Y%m%d))" > "${ISO_STAGING}/.disk/info"
+echo "StormRaven OS: Infinity Protocol v${STORMRAVEN_VERSION} (Ubuntu 26.04 LTS) - Release amd64 ($(date -u +%Y%m%d))" > "${ISO_STAGING}/.disk/info"
 
 # Stage standalone UEFI x86_64 binaries (BOOTX64.EFI + grubx64.efi + signed shim when available) (#61)
 if command -v grub-mkstandalone >/dev/null 2>&1 && [ -d /usr/lib/grub/x86_64-efi ]; then

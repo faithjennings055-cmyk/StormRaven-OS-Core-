@@ -1,12 +1,13 @@
 ﻿#Requires -RunAsAdministrator
+# 4.0.4 source only: not boot-tested, no ISO/release is produced by this change.
 <#
 .SYNOPSIS
-    StormRaven OS: Infinity Protocol v3.9.0 — Custom 64-Bit Windows 10 Surface Tablet/PC ISO Builder (No Sovereign)
+    StormRaven OS: Infinity Protocol v4.0.4 — Custom 64-Bit Windows 10 Surface Tablet/PC ISO Builder (No Sovereign)
 .DESCRIPTION
-    Builds a true custom Windows 11 ISO using official Microsoft Windows Dev / Assessment & Deployment Kit (ADK) tools:
+    Builds a true custom Windows 10 ISO using official Microsoft Windows Dev / Assessment & Deployment Kit (ADK) tools:
       1. Compiles self-contained native Windows x64 `StormRaven.Kernel.exe` via `dotnet publish`
-      2. Extracts or mounts a base Windows 11 ISO (`install.wim` or `install.esd`)
-      3. Mounts the offline Windows 11 image using DISM (`Mount-WindowsImage`)
+      2. Extracts or mounts a base Windows 10 ISO (`install.wim` or `install.esd`)
+      3. Mounts the offline Windows 10 image using DISM (`Mount-WindowsImage`)
       4. Injects StormRaven OS directly into the offline WIM filesystem & registry hives:
          - `\ProgramData\StormRaven\bin\StormRaven.Kernel.exe` (Bifrost Gateway :8787 + UI Server :3887)
          - `\ProgramData\StormRaven\python\` (Odin Pantheon: Odin, Thor, Freya, Heimdall, Luci, Solomon, Heketa, Lynn)
@@ -19,7 +20,7 @@
 .PARAMETER SourceIso
     Path to the official base Windows 11 x64 ISO.
 .PARAMETER OutputIso
-    Path for the output custom StormRaven Windows 11 ISO.
+    Path for the output custom StormRaven Windows 10 ISO.
 .PARAMETER ImageIndex
     WIM image edition index to customize (default: 1, or Pro/Enterprise index).
 .PARAMETER DriversPath
@@ -30,7 +31,7 @@ param(
     [string]$SourceIso,
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputIso = "$PSScriptRoot\..\..\StormRavenOS-Win10-Surface-v3.9.0-amd64.iso",
+    [string]$OutputIso = "$PSScriptRoot\..\..\StormRavenOS-Win10-Surface-v4.0.4-amd64.iso",
 
     [Parameter(Mandatory = $false)]
     [int]$ImageIndex = 1,
@@ -42,7 +43,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v3.9.0 — CUSTOM 64-BIT WINDOWS 10 SURFACE WIM / ISO BUILDER (ADK/DISM)" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.4 — CUSTOM 64-BIT WINDOWS 10 SURFACE WIM / ISO BUILDER (ADK/DISM)" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 if (-not (Test-Path $SourceIso)) {
@@ -50,7 +51,7 @@ if (-not (Test-Path $SourceIso)) {
 }
 
 $RepoRoot  = (Resolve-Path "$PSScriptRoot\..\..").Path
-$WorkRoot  = Join-Path $env:TEMP "stormraven-win11-adk-build"
+$WorkRoot  = Join-Path $env:TEMP "stormraven-win10-adk-build"
 $IsoStage  = Join-Path $WorkRoot "iso_root"
 $WimMount  = Join-Path $WorkRoot "wim_mount"
 $PublishDir = Join-Path $WorkRoot "publish_kernel"
@@ -87,8 +88,8 @@ if (Test-Path $KernelProj) {
     Write-Host "==> [2/7] Kernel csproj not found locally; proceeding with staged binaries if present..." -ForegroundColor Yellow
 }
 
-# 3. Mount base Windows 11 ISO and copy contents to writable staging folder
-Write-Host "==> [3/7] Mounting base Windows 11 ISO and staging files..." -ForegroundColor Cyan
+# 3. Mount base Windows 10 ISO and copy contents to writable staging folder
+Write-Host "==> [3/7] Mounting base Windows 10 ISO and staging files..." -ForegroundColor Cyan
 $MountResult = Mount-DiskImage -ImagePath (Resolve-Path $SourceIso).Path -PassThru
 try {
     $DriveLetter = ($MountResult | Get-Volume).DriveLetter
@@ -233,7 +234,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\ProgramData\StormRav
 }
 
 # Stage autounattend.xml at ISO root and fail loudly if missing or lacking LabConfig bypass (#97)
-$UnattendSrc = Join-Path $PSScriptRoot "autounattend.xml"
+$UnattendSrc = Join-Path $PSScriptRoot "autounattend-win10-surface.xml"  # was the Win11 file; staged as autounattend.xml below
 $UnattendDst = Join-Path $IsoStage "autounattend.xml"
 if (-not (Test-Path $UnattendSrc)) {
     throw "CRITICAL BUILD FAILURE (#97): autounattend.xml is missing at $UnattendSrc"
@@ -247,7 +248,7 @@ foreach ($ReqKey in @("BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck
 }
 
 # 7. Pack bootable UEFI + Legacy BIOS ISO using Windows ADK oscdimg.exe
-Write-Host "==> [7/7] Packing bootable Custom Windows 11 ISO via Windows ADK oscdimg.exe..." -ForegroundColor Cyan
+Write-Host "==> [7/7] Packing bootable Custom Windows 10 ISO via Windows ADK oscdimg.exe..." -ForegroundColor Cyan
 $EtfsBoot = Join-Path $IsoStage "boot\etfsboot.com"
 $EfiSys   = Join-Path $IsoStage "efi\microsoft\boot\efisys.bin"
 
