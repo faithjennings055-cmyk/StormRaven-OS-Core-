@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# StormRaven OS: Infinity Protocol v3.9.0 — Try or Install & Rescue Suite
+# StormRaven OS: Infinity Protocol — Try or Install & Rescue Suite (version: /etc/stormraven-version)
 # =============================================================================
 # Regression story (Issue #108, 2026-11-16 Surface 3 incident; pattern source #87):
 #   A boot-repair sequence from Windows RE used 'assign letter=S' on an ambiguous
@@ -15,9 +15,49 @@
 # Tested paste-ready one-liner:
 #   cd /tmp && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-installer && curl -fsSLO https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/live-build/config/includes.chroot/usr/local/bin/stormraven-installer.sha256 && sha256sum -c stormraven-installer.sha256 && sudo bash stormraven-installer --verify-mode
 # =============================================================================
-set +e
+# Fail-closed rewrite 2026-12-21, from the 2026-12-20 VM verdict: the old
+# installer ran under 'set +e' with grub steps '|| true', copied the kernel
+# only from an empty /cdrom, and printed INSTALLATION COMPLETE for a disk
+# with no ESP filesystem, no GRUB and no kernel. Now: every prerequisite is
+# checked BEFORE any disk is touched, install runs under 'set -e', and
+# success is asserted (ESP vfat+mounted, BOOTX64.EFI, grub.cfg, vmlinuz,
+# initrd) before the word COMPLETE can print. Any failure = loud error.
+set -o pipefail
 
-VERSION="3.9.0"
+VERSION="$(cat /etc/stormraven-version 2>/dev/null || echo 4.0.4)"
+
+# Parent disk of the live medium, so the boot disk is never an install target.
+live_medium_disk() {
+  local src pk mp
+  for mp in /run/casper-medium /cdrom /rofs; do
+    src="$(findmnt -n -o SOURCE --target "$mp" 2>/dev/null || true)"
+    case "$src" in /dev/loop*|"") continue ;; /dev/*) ;; *) continue ;; esac
+    pk="$(lsblk -n -o PKNAME "$src" 2>/dev/null | head -n 1 | tr -d '[:space:]')"
+    if [ -n "$pk" ]; then echo "/dev/$pk"; else echo "$src"; fi
+    return 0
+  done
+  return 0
+}
+
+# Kernel on the live medium. casper mounts it at /run/casper-medium; /cdrom is
+# empty in the real live session (VM-proven), so it is only a fallback.
+find_live_kernel() {
+  local k
+  for k in /run/casper-medium/casper/vmlinuz /run/casper-medium/live/vmlinuz \
+           /cdrom/casper/vmlinuz /cdrom/live/vmlinuz; do
+    [ -f "$k" ] && { echo "$k"; return 0; }
+  done
+  k="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sort -V | tail -n 1)"
+  [ -n "$k" ] && [ -f "$k" ] && { echo "$k"; return 0; }
+  return 0
+}
+
+cleanup_install_mounts() {
+  local mp
+  for mp in run sys proc dev/pts dev boot/efi ""; do
+    umount -lf "/mnt/sr-install/${mp}" 2>/dev/null || true
+  done
+}
 
 if [ "${1:-}" = "--verify-mode" ] || [ "${1:-}" = "verify-mode" ]; then
   echo "======================================================================="
@@ -78,7 +118,7 @@ install_to_disk() {
   local TARGET_DISK="$1"
   local HOSTNAME_VAL="${2:-stormraven}"
   local USERNAME_VAL="${3:-stormraven}"
-  local PASSWORD_VAL="${4:-Stormraven}"
+  local PASSWORD_VAL="${4:-}"
 
   if [ -z "${TARGET_DISK}" ] || [ ! -b "${TARGET_DISK}" ]; then
     echo "[!] Error: Target block device '${TARGET_DISK}' does not exist." >&2
@@ -91,6 +131,34 @@ install_to_disk() {
       return 1
       ;;
   esac
+
+  # ---- Preflight: fail BEFORE touching any disk ---------------------------
+  local LIVE_DISK LIVE_KERNEL tool
+  LIVE_DISK="$(live_medium_disk)"
+  if [ -n "${LIVE_DISK}" ] && [ "${TARGET_DISK}" = "${LIVE_DISK}" ]; then
+    echo "CRITICAL SAFETY STOP: ${TARGET_DISK} is the live boot medium. Refusing." >&2
+    return 1
+  fi
+  for tool in parted partprobe wipefs mkfs.vfat mkfs.ext4 rsync blkid findmnt lsblk; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "CRITICAL: required tool '$tool' missing from live system. Nothing written." >&2; return 1; }
+  done
+  LIVE_KERNEL="$(find_live_kernel)"
+  if [ -z "${LIVE_KERNEL}" ]; then
+    echo "CRITICAL: no live kernel found (/run/casper-medium, /cdrom, /boot). Nothing written." >&2
+    return 1
+  fi
+  # Force a real password: no shipped default on the installed system.
+  if [ -z "${PASSWORD_VAL}" ]; then
+    local PW2=""
+    printf "Set the password for user '%s' on the installed system: " "${USERNAME_VAL}"
+    read -r -s PASSWORD_VAL; echo ""
+    printf "Repeat it: "
+    read -r -s PW2; echo ""
+    if [ -z "${PASSWORD_VAL}" ] || [ "${PASSWORD_VAL}" != "${PW2}" ]; then
+      echo "CRITICAL: password empty or mismatched. Nothing written." >&2
+      return 1
+    fi
+  fi
 
   echo "======================================================================="
   echo " ✦ CORE #108 TARGET VERIFICATION BEFORE WRITE:"
@@ -112,8 +180,12 @@ install_to_disk() {
   echo "======================================================================="
   echo " ✦ INSTALLING STORMRAVEN OS v${VERSION} TO ${TARGET_DISK}"
   echo "======================================================================="
+  # From here every step must succeed; a failure aborts loudly instead of
+  # erasing a disk and claiming success. Mounts are cleaned up on any exit.
+  set -e
+  trap 'rc=$?; cleanup_install_mounts; if [ $rc -ne 0 ]; then echo "INSTALLATION FAILED (exit $rc). Target disk may be partially written; do NOT boot from it." >&2; fi' EXIT
   echo " [1/6] Partitioning ${TARGET_DISK} (GPT: BIOS Boot + 512MB EFI + EXT4 Root)..."
-  wipefs -a "${TARGET_DISK}" 2>/dev/null || true
+  wipefs -a "${TARGET_DISK}"
   parted -s "${TARGET_DISK}" mklabel gpt
   parted -s "${TARGET_DISK}" mkpart bios_grub 1MiB 3MiB
   parted -s "${TARGET_DISK}" set 1 bios_grub on
@@ -134,7 +206,7 @@ install_to_disk() {
   mkfs.vfat -F 32 -n "SR_EFI" "${EFI_PART}"
   mkfs.ext4 -F -L "STORMRAVEN_ROOT" "${ROOT_PART}"
 
-  echo " [3/6] Mounting target root and copying StormRaven OS 24.04 LTS rootfs..."
+  echo " [3/6] Mounting target root and copying StormRaven OS 26.04 LTS rootfs..."
   mkdir -p /mnt/sr-install
   mount "${ROOT_PART}" /mnt/sr-install
   mkdir -p /mnt/sr-install/boot/efi
@@ -153,10 +225,14 @@ install_to_disk() {
 
   # Also copy live /etc customizations and kernel/initrd
   cp -a /etc/os-release /etc/lsb-release /etc/hostname /etc/hosts /etc/motd /mnt/sr-install/etc/ 2>/dev/null || true
-  if [ -f /cdrom/casper/vmlinuz ]; then
-    KVER="$(ls -1 /mnt/sr-install/lib/modules | sort -V | tail -n 1)"
-    cp -f /cdrom/casper/vmlinuz "/mnt/sr-install/boot/vmlinuz-${KVER}"
-  fi
+  # /boot is excluded from the squashfs, so the kernel MUST come from the
+  # live medium located in preflight. No silent no-op.
+  local KVER
+  KVER="$(ls -1 /mnt/sr-install/lib/modules | sort -V | tail -n 1)"
+  [ -n "${KVER}" ]
+  mkdir -p /mnt/sr-install/boot
+  cp -f "${LIVE_KERNEL}" "/mnt/sr-install/boot/vmlinuz-${KVER}"
+  chmod 644 "/mnt/sr-install/boot/vmlinuz-${KVER}"
 
   echo " [4/6] Generating /etc/fstab and configuring user '${USERNAME_VAL}'..."
   local ROOT_UUID EFI_UUID
@@ -173,22 +249,51 @@ FSTAB
   done
 
   echo " [5/6] Installing GRUB bootloader (UEFI + BIOS) and rebuilding initramfs..."
-  chroot /mnt/sr-install /bin/bash -c "
-    id -u '${USERNAME_VAL}' >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo,video,input,audio '${USERNAME_VAL}'
-    echo '${USERNAME_VAL}:${PASSWORD_VAL}' | chpasswd
-    echo 'root:${PASSWORD_VAL}' | chpasswd
-    KVER=\$(ls -1 /lib/modules | sort -V | tail -n 1)
-    update-initramfs -c -k \"\${KVER}\" || true
-    grub-install --target=i386-pc --recheck '${TARGET_DISK}' 2>/dev/null || true
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --removable --recheck 2>/dev/null || true
-    update-grub 2>/dev/null || true
-  "
+  # Values pass via the environment, never string-interpolated into shell code.
+  # BIOS grub-install is best-effort only on a UEFI-only check basis: UEFI is
+  # the asserted path below; a BIOS failure is reported, not hidden.
+  SR_USER="${USERNAME_VAL}" SR_PASS="${PASSWORD_VAL}" SR_DISK="${TARGET_DISK}" SR_KVER="${KVER}" \
+  chroot /mnt/sr-install /bin/bash -e <<'SRCHROOT'
+    id -u "$SR_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo,video,input,audio "$SR_USER"
+    echo "${SR_USER}:${SR_PASS}" | chpasswd
+    passwd -l root
+    # Installed-system hygiene: none of the live session's open doors ship.
+    rm -f /etc/sudoers.d/90-stormraven-live /usr/local/bin/stormraven-pam-check
+    sed -i '/stormraven-pam-check/d; /pam_permit\.so/d' /etc/pam.d/common-auth /etc/pam.d/common-account 2>/dev/null || true
+    rm -rf /etc/systemd/system/getty@tty1.service.d /etc/systemd/system/getty@tty2.service.d \
+           /etc/systemd/system/getty@tty3.service.d /etc/systemd/system/getty@tty4.service.d \
+           /etc/systemd/system/getty@tty5.service.d /etc/systemd/system/getty@tty6.service.d \
+           /etc/systemd/system/serial-getty@ttyS0.service.d
+    rm -f /etc/lightdm/lightdm.conf.d/50-stormraven.conf
+    if [ -f /etc/gdm3/custom.conf ]; then
+      sed -i 's/^AutomaticLoginEnable=.*/AutomaticLoginEnable=false/; s/^AutomaticLogin=.*/#AutomaticLogin=/' /etc/gdm3/custom.conf || true
+    fi
+    # Live-only initramfs mounter out; installed boot is plain root=UUID.
+    rm -f /usr/share/initramfs-tools/scripts/casper /usr/share/initramfs-tools/scripts/live \
+          /usr/share/initramfs-tools/hooks/stormraven-live
+    DEBIAN_FRONTEND=noninteractive apt-get purge -y casper >/dev/null 2>&1 || echo "NOTE: casper package purge skipped (custom live scripts already removed)."
+    update-initramfs -c -k "$SR_KVER"
+    if ! grub-install --target=i386-pc --recheck "$SR_DISK"; then
+      echo "WARNING: BIOS (i386-pc) grub-install failed; UEFI path is still asserted below." >&2
+    fi
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --removable --recheck
+    update-grub
+SRCHROOT
 
-  echo " [6/6] Syncing disks and unmounting /mnt/sr-install..."
+  # ---- Assert a bootable disk before claiming anything --------------------
+  echo " [6/6] Verifying ESP, bootloader, kernel and initrd..."
+  [ "$(blkid -s TYPE -o value "${EFI_PART}")" = "vfat" ]
+  mountpoint -q /mnt/sr-install/boot/efi
+  test -f /mnt/sr-install/boot/efi/EFI/BOOT/BOOTX64.EFI
+  test -f /mnt/sr-install/boot/grub/grub.cfg
+  grep -q "vmlinuz-${KVER}" /mnt/sr-install/boot/grub/grub.cfg
+  test -f "/mnt/sr-install/boot/vmlinuz-${KVER}"
+  test -f "/mnt/sr-install/boot/initrd.img-${KVER}"
+
+  echo " Syncing disks and unmounting /mnt/sr-install..."
   sync
-  for mp in run sys proc dev/pts dev boot/efi ""; do
-    umount -lf "/mnt/sr-install/${mp}" 2>/dev/null || true
-  done
+  cleanup_install_mounts
+  trap - EXIT
   echo "======================================================================="
   echo " ✦ STORMRAVEN OS v${VERSION} INSTALLATION COMPLETE!"
   echo "   Remove your boot USB and reboot into your installed system."
@@ -212,7 +317,7 @@ boot_repair() {
 
 show_tui() {
   while true; do
-    CHOICE=$(whiptail --title "StormRaven OS: Infinity Protocol v${VERSION} (Ubuntu 24.04 LTS)" \
+    CHOICE=$(whiptail --title "StormRaven OS: Infinity Protocol v${VERSION} (Ubuntu 26.04 LTS)" \
       --menu "Welcome to the StormRaven OS Boot Disk. Choose an action:" 20 76 10 \
       "1" "Try StormRaven OS (Continue to Live Ethereal Void Desktop)" \
       "2" "Install StormRaven OS v${VERSION} to Disk (Full Bare-Metal Install)" \
@@ -233,9 +338,11 @@ show_tui() {
       2)
         # Space-safe disk enumeration: never positionally parse MODEL, never eval.
         declare -a MENU_ITEMS=()
+        LIVE_DISK_MENU="$(live_medium_disk)"
         while IFS= read -r dname dsize dtype dmodel; do
           [ "${dtype}" = "disk" ] || continue
           [ -b "/dev/${dname}" ] || continue
+          [ "/dev/${dname}" = "${LIVE_DISK_MENU}" ] && continue
           MENU_ITEMS+=("/dev/${dname}" "${dsize:-?} ${dmodel:-Internal disk}")
         done < <(lsblk -d -n -o NAME,SIZE,TYPE,MODEL 2>/dev/null)
         if [ ${#MENU_ITEMS[@]} -eq 0 ]; then
@@ -289,7 +396,7 @@ show_tui() {
 }
 
 if [ "${1:-}" = "--install-disk" ]; then
-  install_to_disk "${2:-}" "${3:-stormraven}" "${4:-stormraven}" "${5:-Stormraven}"
+  install_to_disk "${2:-}" "${3:-stormraven}" "${4:-stormraven}" "${5:-}"
   exit $?
 fi
 
