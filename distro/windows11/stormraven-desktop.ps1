@@ -1,4 +1,4 @@
-# StormRaven desktop launcher — GitHub-hosted UI + local gateway.
+﻿# StormRaven desktop launcher — GitHub-hosted UI + local gateway.
 param([string]$Action = "open")
 $PagesUrl = "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/"
 $GatewayUrl = "http://127.0.0.1:8787"
