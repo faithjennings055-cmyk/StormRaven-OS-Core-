@@ -1,7 +1,8 @@
 ﻿#Requires -RunAsAdministrator
+# 4.0.4 source only: not boot-tested, no ISO/release is produced by this change.
 <#
 .SYNOPSIS
-    StormRaven OS: Ymir Edition v3.9.0 — Custom Windows 11 ISO Builder (DISM + Windows ADK + Oscdimg)
+    StormRaven OS: Ymir Edition v4.0.4 — Custom Windows 11 ISO Builder (DISM + Windows ADK + Oscdimg)
 .DESCRIPTION
     Builds a true custom Windows 11 ISO using official Microsoft Windows Dev / Assessment & Deployment Kit (ADK) tools:
       1. Compiles self-contained native Windows x64 `StormRaven.Kernel.exe` via `dotnet publish`
@@ -30,7 +31,7 @@ param(
     [string]$SourceIso,
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputIso = "$PSScriptRoot\..\..\StormRavenOS-Win11-Ymir-v3.9.0-amd64.iso",
+    [string]$OutputIso = "$PSScriptRoot\..\..\StormRavenOS-Win11-Ymir-v4.0.4-amd64.iso",
 
     [Parameter(Mandatory = $false)]
     [int]$ImageIndex = 1,
@@ -42,7 +43,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v3.9.0 — CUSTOM WINDOWS 11 WIM / ISO BUILDER (ADK/DISM)" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.4 — CUSTOM WINDOWS 11 WIM / ISO BUILDER (ADK/DISM)" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 if (-not (Test-Path $SourceIso)) {
