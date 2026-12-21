@@ -44,6 +44,20 @@ namespace StormRaven.Kernel.Ipc
         public const int DefaultPort = 8787;
         public const string Version = "1.0.0";
 
+        // Centralized StormRaven version: /etc/stormraven-version, stamped by
+        // distro/build-ubuntu-iso.sh from repo-root VERSION. Fallback is the
+        // current source version, never a stale hardcoded release.
+        private static string StormRavenVersion()
+        {
+            try
+            {
+                var v = File.ReadAllText("/etc/stormraven-version").Trim();
+                if (v.Length > 0) return v;
+            }
+            catch { }
+            return "4.0.4";
+        }
+
         // ---- zero-trust auth (Heimdall gate) ----------------------------------
         // Every request must present a bearer token matching the gateway token.
         // Configure via STORMRAVEN_GATEWAY_TOKEN (required in production); when
@@ -619,7 +633,7 @@ namespace StormRaven.Kernel.Ipc
                     return new CommandResult("accepted", "StormRaven OS update check completed", new {
                         timeUtc = DateTime.UtcNow,
                         rune = "ᚱ RAIDO (Update Check)",
-                        version = "3.9.0-ymir",
+                        version = $"{StormRavenVersion()}-ymir",
                         updateStatus = ExecDistroCli("stormraven-update", "--status-json"),
                         telemetry = ReadLiveTelemetry()
                     }, Queued: false);
@@ -634,7 +648,7 @@ namespace StormRaven.Kernel.Ipc
                     return new CommandResult("accepted", "RunicSys RAIDO (update) checked and installed updates", new {
                         timeUtc = DateTime.UtcNow,
                         rune = "ᚱ RAIDO (Update)",
-                        version = "3.9.0-ymir",
+                        version = $"{StormRavenVersion()}-ymir",
                         syncState = "UP_TO_DATE",
                         updateResult = ExecDistroCli("stormraven-update", "--apply-json"),
                         telemetry = ReadLiveTelemetry()

@@ -4,7 +4,7 @@ STORMRAVEN_VOICE=1
 [ -f "$VOICE_CONF" ] && . "$VOICE_CONF"
 
 if [ "${STORMRAVEN_VOICE:-1}" = "0" ]; then
-  echo "StormRaven OS 24.04 LTS ($(uname -srm))"
+  echo "StormRaven OS 26.04 LTS ($(uname -srm))"
   exit 0
 fi
 
