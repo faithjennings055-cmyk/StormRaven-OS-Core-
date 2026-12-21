@@ -12,9 +12,9 @@ There are exactly three choices. Pick the one that matches your computer.
 
 | | For | Size | Flash Note |
 |---|---|---|---|
-| **Ubuntu Edition** (`Ubuntu 26.04 LTS · amd64`) | Laptops and desktops, 4GB+ RAM | ~1.7 GB | Rufus, balenaEtcher, or `dd` |
-| **Windows 11 Edition** (`Windows 11 25H2 · x64`) | PCs that need Windows, or dual-boot | ~6.8 GB | **Rufus or balenaEtcher only** (no raw `dd`) |
-| **Tiny Edition** (`32-bit UEFI / i386`) | Older 32-bit PCs and 32-bit UEFI tablets *(Surface 3 uses Micro SD payload `#106`)* | ~470 MB | **Rufus or balenaEtcher** (do not unzip onto stick) |
+| **Ubuntu Edition v4.0.3, LIVE ONLY** (`Ubuntu 26.04 · amd64`) | Laptops/desktops 4GB+ RAM; [part00](https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.part00) + [part01](https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.part01) + [.sha256](https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.3/StormRavenOS-Ubuntu-26.04-amd64.iso.sha256) | 2,148,798,464 B joined (1,992,294,400 + 156,504,064) | Join parts, verify SHA-256 `3204d2a0b40f91038895b403c39a20e50baf985f69336f3bcf5be41d3921463d`, then Rufus/balenaEtcher/`dd`. Internal branding still v3.9.0 |
+| **Windows bundle v4.0.2** (`Windows 10/11 · x64`) | PCs already running Windows | 35,090,130 bytes | Zip bundle, not a bootable ISO; no boot-verified Windows ISO exists yet |
+| **Tiny Edition** | Held — shipped 469 MB ISO kernel-panicked in UEFI+BIOS VM tests (2026-12-16); newer build boots but is ~2 GB and not distinct yet | — | Not offered until a distinct image is boot-verified |
 
 ## 💾 Put it on a USB stick
 
@@ -22,10 +22,10 @@ You need one empty USB stick, 8GB or bigger. **Everything on the stick will be e
 
 1. **Windows** — install [Rufus](https://rufus.ie), open it, choose your stick, click **SELECT** and pick the downloaded file, click **START**.
 2. **Mac** — install [balenaEtcher](https://etcher.balena.io), click **Flash from file**, pick the downloaded file and your stick, click **Flash**.
-3. **Linux (Ubuntu & Tiny Editions only)** — `lsblk` to find your stick, then `sudo dd if=THE-FILE.iso of=/dev/sdX bs=4M status=progress` *(do not use `dd` for the Windows 11 ISO — it has no MBR/GPT partition table of its own; use Rufus, balenaEtcher, or `distro/make-ventoy-usb.sh`)*.
+3. **Linux (Ubuntu ISO only)** — `lsblk` to find your stick, then `sudo dd if=THE-FILE.iso of=/dev/sdX bs=4M status=progress` *(the Windows download is a zip bundle, not an ISO — never `dd` it)*.
 4. **Boot it** — restart with the stick plugged in and tap the boot-menu key as it powers on: **F12**, **F9** or **Esc** on most PCs, or **hold Volume-Down** on a Surface. Choose the USB stick by name.
 
-Booting the stick runs the live system only. It does not touch your files until you choose to install.
+**LIVE ONLY — do not use the in-ISO installer.** Install-to-disk testing (2026-12-20) found it broken and dangerous: missing whiptail, mkfs.vfat, GRUB and kernel pieces, it can erase a disk and still claim success. Boot the live session only.
 
 ## ✅ Verify your download
 
@@ -48,7 +48,7 @@ The output must match the checksum shown on the download page exactly.
 
 ## 📚 More
 
-- [Architecture & design notes](docs/ARCHITECTURE.md)
+- [Architecture & design notes](docs/StormRaven_OS_Blueprint.md)
 - [Building the ISOs from source](distro/README.md)
 - [Security & vulnerability reporting](SECURITY.md)
 - [License & copyright](TERMS_AND_COPYRIGHT.md)

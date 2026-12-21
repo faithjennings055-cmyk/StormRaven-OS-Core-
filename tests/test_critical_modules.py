@@ -22,6 +22,20 @@ if PANTHEON_DIR not in sys.path:
 import ragnarok  # noqa: E402
 import deadman  # noqa: E402
 
+# Safety guards are the contract: destructive paths run ONLY when explicitly
+# armed with a matching confirmation token. Tests arm via env with mocks at
+# every destructive boundary; refusal without arming is asserted separately.
+ARMED_ENV = {
+    "STORMRAVEN_RAGNAROK_ARMED": "1",
+    "STORMRAVEN_RAGNAROK_TOKEN": "test-token",
+    "STORMRAVEN_RAGNAROK_CONFIRM": "test-token",
+}
+DISARMED_ENV = {
+    "STORMRAVEN_RAGNAROK_ARMED": "0",
+    "STORMRAVEN_RAGNAROK_TOKEN": "",
+    "STORMRAVEN_RAGNAROK_CONFIRM": "",
+}
+
 
 class TestRagnarok(unittest.TestCase):
     """ragnarok.purge() wipes the forensic log dir then crashes the host.
@@ -29,7 +43,8 @@ class TestRagnarok(unittest.TestCase):
     All destructive calls are mocked."""
 
     def test_purge_removes_log_dir_when_present(self):
-        with mock.patch.object(ragnarok.os.path, "exists", return_value=True), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(ragnarok.os.path, "exists", return_value=True), \
              mock.patch.object(ragnarok.shutil, "rmtree") as rmtree, \
              mock.patch.object(ragnarok, "IS_WINDOWS", False), \
              mock.patch.object(ragnarok.os, "system") as system:
@@ -42,7 +57,8 @@ class TestRagnarok(unittest.TestCase):
             self.assertIn("echo c > /proc/sysrq-trigger", calls)
 
     def test_purge_skips_rmtree_when_log_dir_absent(self):
-        with mock.patch.object(ragnarok.os.path, "exists", return_value=False), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(ragnarok.os.path, "exists", return_value=False), \
              mock.patch.object(ragnarok.shutil, "rmtree") as rmtree, \
              mock.patch.object(ragnarok, "IS_WINDOWS", False), \
              mock.patch.object(ragnarok.os, "system") as system:
@@ -55,7 +71,8 @@ class TestRagnarok(unittest.TestCase):
         # The bare except in purge() must swallow a failed wipe and continue to
         # the crash. This guards against a regression where a purge error
         # silently leaves the host alive.
-        with mock.patch.object(ragnarok.os.path, "exists", return_value=True), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(ragnarok.os.path, "exists", return_value=True), \
              mock.patch.object(ragnarok.shutil, "rmtree",
                                side_effect=PermissionError("denied")), \
              mock.patch.object(ragnarok, "IS_WINDOWS", False), \
@@ -64,13 +81,31 @@ class TestRagnarok(unittest.TestCase):
             self.assertEqual(system.call_count, 2)
 
     def test_purge_windows_branch_uses_taskkill(self):
-        with mock.patch.object(ragnarok.os.path, "exists", return_value=False), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(ragnarok.os.path, "exists", return_value=False), \
              mock.patch.object(ragnarok.shutil, "rmtree"), \
              mock.patch.object(ragnarok, "IS_WINDOWS", True), \
              mock.patch.object(ragnarok.os, "system") as system:
             ragnarok.purge()
             system.assert_called_once()
             self.assertIn("taskkill", system.call_args.args[0])
+
+    def test_purge_refuses_when_not_armed(self):
+        with mock.patch.dict(os.environ, DISARMED_ENV), \
+             mock.patch.object(ragnarok.shutil, "rmtree") as rmtree, \
+             mock.patch.object(ragnarok.os, "system") as system:
+            self.assertFalse(ragnarok.purge())
+            rmtree.assert_not_called()
+            system.assert_not_called()
+
+    def test_purge_refuses_on_token_mismatch(self):
+        env = dict(ARMED_ENV, STORMRAVEN_RAGNAROK_CONFIRM="wrong")
+        with mock.patch.dict(os.environ, env), \
+             mock.patch.object(ragnarok.shutil, "rmtree") as rmtree, \
+             mock.patch.object(ragnarok.os, "system") as system:
+            self.assertFalse(ragnarok.purge())
+            rmtree.assert_not_called()
+            system.assert_not_called()
 
 
 class TestDeadman(unittest.TestCase):
@@ -95,13 +130,19 @@ class TestDeadman(unittest.TestCase):
             if sleep_calls["n"] >= 2:  # 1 = startup, 2 = end of first loop
                 raise self._StopLoop()
 
-        with mock.patch.object(deadman, "IS_WINDOWS", False), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(deadman, "IS_WINDOWS", False), \
              mock.patch.object(deadman.os.path, "ismount",
                                return_value=drive_present), \
              mock.patch.object(deadman.time, "sleep", side_effect=fake_sleep), \
              mock.patch.object(deadman.subprocess, "run") as run:
-            with self.assertRaises(self._StopLoop):
-                deadman.monitor()
+            if drive_present:
+                # Loop continues; in-loop sleep breaks us out.
+                with self.assertRaises(self._StopLoop):
+                    deadman.monitor()
+            else:
+                # Trigger path returns True after invoking ragnarok.
+                self.assertTrue(deadman.monitor())
             return run
 
     def test_monitor_does_not_trigger_ragnarok_when_drive_present(self):
@@ -112,7 +153,7 @@ class TestDeadman(unittest.TestCase):
         run = self._run_monitor_once(drive_present=False)
         run.assert_called_once()
         # It launches ragnarok.py as a subprocess.
-        self.assertIn("ragnarok.py", run.call_args.args[0])
+        self.assertTrue(any("ragnarok.py" in str(a) for a in run.call_args.args[0]))
 
     def test_monitor_windows_uses_path_exists(self):
         sleep_calls = {"n": 0}
@@ -122,15 +163,21 @@ class TestDeadman(unittest.TestCase):
             if sleep_calls["n"] >= 2:
                 raise self._StopLoop()
 
-        with mock.patch.object(deadman, "IS_WINDOWS", True), \
+        with mock.patch.dict(os.environ, ARMED_ENV), \
+             mock.patch.object(deadman, "IS_WINDOWS", True), \
              mock.patch.object(deadman.os.path, "exists",
                                return_value=False) as exists, \
              mock.patch.object(deadman.time, "sleep", side_effect=fake_sleep), \
              mock.patch.object(deadman.subprocess, "run") as run:
-            with self.assertRaises(self._StopLoop):
-                deadman.monitor()
+            self.assertTrue(deadman.monitor())
             exists.assert_called_with(deadman.DEV_DRIVE)
             run.assert_called_once()
+
+    def test_monitor_refuses_when_not_armed(self):
+        with mock.patch.dict(os.environ, DISARMED_ENV), \
+             mock.patch.object(deadman.subprocess, "run") as run:
+            self.assertFalse(deadman.monitor())
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

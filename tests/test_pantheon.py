@@ -66,7 +66,7 @@ class TestStormRavenPantheon(unittest.TestCase):
         odin.hammer.get_telemetry = unexpected_telemetry
         result = odin.execute_command("not-a-supported-command")
         self.assertFalse(result["ok"])
-        self.assertEqual(result["heimdallAudit"], "NOT_REACHED")
+        self.assertEqual(result["allowlist"], "NOT_REACHED")
 
 
 if __name__ == "__main__":
