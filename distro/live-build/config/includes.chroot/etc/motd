@@ -4,9 +4,9 @@
  ╚════██║   ██║   ██║   ██║██╔══██╗██║╚██╔╝██║██╔══██╗██╔══██║╚██╗ ██╔╝██╔══╝  ██║╚██╗██║
  ███████║   ██║   ╚██████╔╝██║  ██║██║ ╚═╝ ██║██║  ██║██║  ██║ ╚████╔╝ ███████╗██║ ╚████║
  ╚══════╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝  ╚═══╝  ╚══════╝╚═╝  ╚═══╝
-              S T O R M R A V E N   O S   2 4 . 0 4   L T S   —   I N F I N I T Y   P R O T O C O L
+              S T O R M R A V E N   O S   2 6 . 0 4   L T S   —   I N F I N I T Y   P R O T O C O L
 
- Welcome to StormRaven OS 24.04 LTS (Ubuntu Noble Numbat)
+ Welcome to StormRaven OS 26.04 LTS (Ubuntu Resolute Raccoon)
  Ethereal Void GUI:  Auto-starts on tty1 (or run: stormraven-desktop-session)
  Bifrost Gateway:    http://localhost:8787/health  |  Desktop UI: http://localhost:3000
  Onboard AI (Freya): No external key required — run: stormraven ai  or  stormraven odin

@@ -127,22 +127,35 @@ def run_cli_json(script_name, *args, timeout=3):
         return {"script": script_name, "error": str(exc)}
 
 
+def stormraven_version():
+    """Centralized version: /etc/stormraven-version (stamped by the ISO builder
+    from repo-root VERSION), falling back to the current source version."""
+    try:
+        with open("/etc/stormraven-version", encoding="utf-8") as fh:
+            v = fh.read().strip()
+        if v:
+            return v
+    except OSError:
+        pass
+    return "4.0.4"
+
 def health_payload():
+    sr_version = stormraven_version()
     now_iso = datetime.now(timezone.utc).isoformat()
     tel = read_telemetry()
     edition = "win11" if os.path.isfile("/etc/stormraven/edition") and "win11" in open("/etc/stormraven/edition").read() else os.environ.get("STORMRAVEN_DEFAULT_OS", "win11")
     distro_title = (
-        "StormRaven OS: Infinity Protocol v3.9.0 — Windows 11 Edition"
+        f"StormRaven OS: Infinity Protocol v{sr_version} — Windows 11 Edition"
         if edition == "win11"
-        else "StormRaven OS: Infinity Protocol v3.9.0 (Ubuntu 24.04 LTS)"
+        else f"StormRaven OS: Infinity Protocol v{sr_version} (Ubuntu 26.04 LTS)"
     )
     return {
         "kernel": "StormRaven OS",
         "distro": distro_title,
-        "distroVersion": "v3.9.0 · Windows 11 Edition" if edition == "win11" else "24.04 Noble · Infinity Protocol v3.9.0",
+        "distroVersion": f"v{sr_version} · Windows 11 Edition" if edition == "win11" else f"26.04 Resolute · Infinity Protocol v{sr_version}",
         "status": "online",
         "health": "online",
-        "version": "3.9.0",
+        "version": sr_version,
         "bridge": "bifrost",
         "bridgeVersion": "sr.bridge.mobile.v1",
         "startedUtc": STARTED_UTC,
@@ -155,7 +168,7 @@ def health_payload():
         "telemetry": tel,
         "checks": [
             {"name": "Bifrost Mobile Gateway", "state": "ok"},
-            {"name": "Ubuntu 24.04 Runtime", "state": "ok"},
+            {"name": "Ubuntu 26.04 Runtime", "state": "ok"},
             {"name": "Odin Pantheon", "state": "ok"},
         ],
         "providers": [
