@@ -50,7 +50,7 @@ class BifrostGateContract(unittest.TestCase):
         for intent in ("fehu", "algiz", "isa", "raido", "ravencore", "frostvault", "frostnode", "ymirvault", "echoshell", "demogorgon", "lynn", "war_room", "wsu_status", "wsu_cell_heartbeat", "wsu_scan_shared", "desktop"):
             self.assertIn(f'case "{intent}":', GATEWAY_SRC, f"BifrostGateway must allow-list '{intent}'")
 
-    def test_ymir_security_war_room_panel_and_chroot_python_hardened(self):
+    def test_ymir_hud_real_gateway_contract_and_chroot_python_hardened(self):
         chroot_webapp = os.path.join(
             ROOT, "distro", "live-build", "config", "includes.chroot", "opt", "stormraven", "webapp"
         )
@@ -58,9 +58,40 @@ class BifrostGateContract(unittest.TestCase):
             html_src = hf.read()
         with open(os.path.join(chroot_webapp, "app.js"), encoding="utf-8") as jf:
             js_src = jf.read()
-        self.assertIn("Security War Room", html_src)
-        self.assertIn("view-freya", html_src)
-        self.assertIn("applyWholeSystemRealm", js_src)
+        # 4.0.4 Ymir HUD contract (#152): real local gateway data only.
+        # The pre-4.0.4 "Security War Room" panel, view-freya view and
+        # applyWholeSystemRealm() showed fabricated/hardcoded status and
+        # were removed deliberately; they must not come back.
+        self.assertIn("StormRaven OS 4.0.4", html_src)
+        self.assertIn("4.0.4", js_src)
+        self.assertIn("GET /health", html_src,
+            "telemetry must come from the real gateway /health endpoint")
+        self.assertIn("api('/health')", js_src)
+        self.assertIn("never invents telemetry", html_src)
+        self.assertIn("setUnknown", js_src,
+            "absent gateway must render unknown/offline, not invented numbers")
+        self.assertIn("var LOCAL = 'http://127.0.0.1:8787';", js_src,
+            "default gateway must be the user's own loopback, no cloud default")
+        self.assertIn("http://127.0.0.1:8787", html_src)
+        self.assertIn("headers['X-StormRaven-Token'] = token()", js_src,
+            "gateway calls must send the token header (fail-closed auth)")
+        self.assertIn("Commands fail closed", js_src)
+        self.assertIn("is not on the HUD allowlist", js_src,
+            "HUD must refuse commands without a verified gateway handler")
+        # No credential display: token field is a password input and the
+        # saved token is never written back into it.
+        self.assertIn('id="gatewayToken" type="password"', html_src)
+        self.assertIn("$('gatewayToken').value = '';", js_src)
+        self.assertNotIn("$('gatewayToken').value = token", js_src)
+        # No fabricated status / fake panels / hardcoded-verdict tiles.
+        for fake in ("Security War Room", "view-freya", "applyWholeSystemRealm",
+                     "Math.random", "ARMED", "NOMINAL"):
+            self.assertNotIn(fake, html_src, f"HUD html must not contain fake-status marker {fake!r}")
+            self.assertNotIn(fake, js_src, f"HUD js must not contain fake-status marker {fake!r}")
+        self.assertNotIn("['war_room'", js_src,
+            "war_room returns hardcoded verdicts; it must not be a HUD action")
+        self.assertNotIn("['heimdall_scan'", js_src,
+            "heimdall_scan returns hardcoded verdicts; it must not be a HUD action")
         self.assertNotIn("| bash", html_src)
         self.assertNotIn("| bash", js_src)
         self.assertNotIn("| iex", js_src)
