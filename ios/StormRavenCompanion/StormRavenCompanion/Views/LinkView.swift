@@ -7,6 +7,7 @@ struct LinkView: View {
     @State private var host: String = ""
     @State private var port: String = ""
     @State private var useTLS = false
+    @State private var token: String = ""
     @State private var saved = false
 
     var body: some View {
@@ -25,11 +26,15 @@ struct LinkView: View {
                             .foregroundStyle(Theme.textPrimary)
                         Toggle("TLS", isOn: $useTLS)
                             .tint(Theme.accent)
+                        SecureField("Gateway token (required)", text: $token)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .foregroundStyle(Theme.textPrimary)
                     }
                     Section {
                         Button {
                             let p = Int(port) ?? 8787
-                            var s = ConnectionSettings(host: host.trimmingCharacters(in: .whitespaces), port: p, useTLS: useTLS)
+                            let s = ConnectionSettings(host: host.trimmingCharacters(in: .whitespaces), port: p, useTLS: useTLS, token: token)
                             s.save()
                             vm.settings = s
                             saved = true
@@ -51,7 +56,7 @@ struct LinkView: View {
                         }
                         .tint(Theme.danger)
                     } footer: {
-                        Text("The kernel listens on http://<windows-host>:8787. Same-network LAN access; loopback when running on the machine itself.")
+                        Text("Gateway is loopback-only by default. For phone access the kernel machine must set STORMRAVEN_GATEWAY_TOKEN and STORMRAVEN_GATEWAY_LAN=1, then enter that machine's LAN IP and the same token here. 127.0.0.1 on the phone is the phone itself. Token is stored in the Keychain.")
                     }
 
                     Section("Route map") {
@@ -68,6 +73,7 @@ struct LinkView: View {
                     Section("About") {
                         LabeledContent("Bridge", value: "bifrost · sr.bridge.mobile.v1")
                         LabeledContent("Envelope", value: "{ ok, data | error }")
+                        LabeledContent("Version", value: "4.0.4")
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -77,6 +83,7 @@ struct LinkView: View {
                 host = vm.settings.host
                 port = String(vm.settings.port)
                 useTLS = vm.settings.useTLS
+                token = vm.settings.token
             }
         }
     }
