@@ -1,0 +1,93 @@
+name: Publish Ubuntu run4 ISO v4.0.3
+# Draft-first, hash-pinned. Aborts if v4.0.3 already exists in any state.
+# Source is Actions run 49968629544 artifact, fetched on the runner
+# (sandbox egress caps uploads; ISO 2,148,798,464 B exceeds 2 GiB asset cap,
+# so the built split parts ship as-is).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-ubuntu-v403.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v4.0.3
+      ISO: StormRavenOS-Ubuntu-26.04-amd64.iso
+    steps:
+      - name: Refuse if tag or release already exists
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$TAG release already exists; refusing"; exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG tag already exists; refusing"; exit 1; fi
+      - name: Download run 4 Ubuntu artifact
+        run: |
+          set -euo pipefail
+          mkdir -p art
+          gh run download 49968629544 --repo "$GITHUB_REPOSITORY" \
+            --name StormRavenOS-Ubuntu-ISO --dir art
+          find art -type f -exec ls -l {} \;
+          find art -name "$ISO.part00" -exec mv {} . \;
+          find art -name "$ISO.part01" -exec mv {} . \;
+          find art -name "$ISO.sha256" -exec mv {} . \; || true
+          test -f "$ISO.part00" && test -f "$ISO.part01"
+      - name: Verify pinned sizes and hashes
+        run: |
+          set -euo pipefail
+          [ "$(stat -c%s $ISO.part00)" = 1992294400 ]
+          [ "$(stat -c%s $ISO.part01)" = 156504064 ]
+          cat > SHA256SUMS.txt <<'SUMS'
+          3204d2a0b40f91038895b403c39a20e50baf985f69336f3bcf5be41d3921463d  StormRavenOS-Ubuntu-26.04-amd64.iso
+          7fe170e52f8796407847caefc82044dfd910d078b6f0905d46ec9cbc0cbaaf24  StormRavenOS-Ubuntu-26.04-amd64.iso.part00
+          cf1b43b0947de9166f46e27e3878d01f47b0dcbaf3c4395ee84c8e935c69a78a  StormRavenOS-Ubuntu-26.04-amd64.iso.part01
+          SUMS
+          grep part SHA256SUMS.txt | sha256sum -c -
+          cat "$ISO.part00" "$ISO.part01" > "$ISO"
+          [ "$(stat -c%s $ISO)" = 2148798464 ]
+          echo "3204d2a0b40f91038895b403c39a20e50baf985f69336f3bcf5be41d3921463d  $ISO" | tee "$ISO.sha256" | sha256sum -c -
+          rm "$ISO"
+      - name: Write honest release notes
+        run: |
+          cat > notes.md <<'NOTES'
+          ## StormRaven OS 4.0.3 - Ubuntu live ISO
+
+          Ubuntu 26.04 amd64 live image from build run #4 (49968629544, 2026-12-16), VM boot-verified 2026-12-17: UEFI QEMU/OVMF, Ymir desktop by 420s, stable, serial auto-login, FAILED=0, panic=0.
+
+          The ISO is 2,148,798,464 bytes, over GitHub's 2 GiB per-asset cap, so it ships as two parts (part00 1,992,294,400 B, part01 156,504,064 B).
+
+          Linux/macOS join:
+          `cat StormRavenOS-Ubuntu-26.04-amd64.iso.part00 StormRavenOS-Ubuntu-26.04-amd64.iso.part01 > StormRavenOS-Ubuntu-26.04-amd64.iso && sha256sum -c StormRavenOS-Ubuntu-26.04-amd64.iso.sha256`
+
+          Windows join:
+          `copy /b StormRavenOS-Ubuntu-26.04-amd64.iso.part00+StormRavenOS-Ubuntu-26.04-amd64.iso.part01 StormRavenOS-Ubuntu-26.04-amd64.iso`
+          then `certutil -hashfile StormRavenOS-Ubuntu-26.04-amd64.iso SHA256`
+
+          ISO SHA-256: `3204d2a0b40f91038895b403c39a20e50baf985f69336f3bcf5be41d3921463d` (part hashes in SHA256SUMS.txt). Verify before flashing.
+
+          Honest limits: live-session boot only, install-to-disk NOT tested; internal branding still reports v3.9.0 (GRUB/telemetry), this is the run #4 image not a rebranded rebuild; Tiny held (boots, but ~2 GB same desktop, not a distinct edition yet).
+          NOTES
+      - name: Create DRAFT with assets, verify, then publish
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "StormRaven OS 4.0.3 - Ubuntu live ISO" --notes-file notes.md \
+            "$ISO.part00" "$ISO.part01" "$ISO.sha256" SHA256SUMS.txt
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets \
+            --jq '.isDraft, (.assets[] | "\(.name) \(.size) \(.digest // "no-digest")")' | tee draft.txt
+          grep -qx true <(head -1 draft.txt)
+          grep -q "$ISO.part00 1992294400" draft.txt
+          grep -q "$ISO.part01 156504064" draft.txt
+          grep -q "SHA256SUMS.txt" draft.txt
+          if grep -q sha256: draft.txt; then
+            grep "$ISO.part00" draft.txt | grep -q 7fe170e52f8796407847caefc82044dfd910d078b6f0905d46ec9cbc0cbaaf24
+            grep "$ISO.part01" draft.txt | grep -q cf1b43b0947de9166f46e27e3878d01f47b0dcbaf3c4395ee84c8e935c69a78a
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets
