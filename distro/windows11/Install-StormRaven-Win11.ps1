@@ -1,17 +1,17 @@
 ﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    StormRaven OS: Infinity Protocol v4.0.0 — Full Decked-Out Windows 11 Edition Installer
+    StormRaven OS: Infinity Protocol v4.0.4 — Full Decked-Out Windows 11 Edition Installer
 .DESCRIPTION
     One-command PowerShell installer for Windows 11:
-      Invoke-WebRequest -Uri https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1 -OutFile Install-StormRaven-Win11.ps1; $exp=(Invoke-RestMethod https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1.sha256).Split()[0]; if((Get-FileHash Install-StormRaven-Win11.ps1 -Algorithm SHA256).Hash -eq $exp){ .\Install-StormRaven-Win11.ps1 }
+      curl.exe -fsSL --retry 3 -o Install-StormRaven-Win11.ps1 https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1; curl.exe -fsSL --retry 3 -o Install-StormRaven-Win11.ps1.sha256 https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win11.ps1.sha256; $exp=((Get-Content .\Install-StormRaven-Win11.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\Install-StormRaven-Win11.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-StormRaven-Win11.ps1 } else { throw "SHA-256 mismatch" }   # curl.exe, not Invoke-WebRequest: old Windows 10 / Surface 3 PowerShell TLS fails against GitHub
     Installs:
       1. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
       2. Bifrost HTTP/WS Gateway (:8787) + Local UI Server (:3887) + Windows Scheduled Task auto-start
       3. Odin Python Pantheon (Odin, Thor, Freya, Heimdall, Luci, Solomon, Heketa, Lynn)
       4. Runic Command CLI (`stormraven`, `fehu`, `algiz`, `isa`, `raido`, `install`) in C:\Windows\System32
       5. Ymir Edition Windows 11 Dark Cryo-Glass Theme + Centered Taskbar + Frost Giant Wallpaper
-      6. All 36 StormRaven OS Native Desktop Apps & Start Menu Shortcuts (Windows 11 Mode enabled by default!)
+      6. StormRaven desktop and Start Menu shortcuts (the apps listed in this installer)
       7. HP w2558hc (1920x1200@60Hz) & HP W2072a (1600x900@60Hz) Windows 11 Display & EDID Driver Profile
 #>
 $ErrorActionPreference = "Continue"
@@ -28,8 +28,8 @@ $AllAppsDir     = Join-Path $DesktopDir "All-StormRaven-Apps"
 $StartMenuDir   = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StormRaven OS"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v4.0.0 — FULL DECKED-OUT WINDOWS 11 EDITION INSTALLER" -ForegroundColor Cyan
-Write-Host "   Native Win11 Kernel (.exe) · 36 Apps · Ymir HUD · HP w2558hc Driver" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.4 — FULL DECKED-OUT WINDOWS 11 EDITION INSTALLER" -ForegroundColor Cyan
+Write-Host "   Native Win11 Kernel (.exe) · Ymir HUD · HP w2558hc Driver" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 # 1. Create directory structure
@@ -37,12 +37,10 @@ New-Item -ItemType Directory -Force -Path $StormRavenRoot, $BinDir, $PythonDir, 
 [Environment]::SetEnvironmentVariable("STORMRAVEN_VOID_DIR", $VoidDir, "Machine")
 [Environment]::SetEnvironmentVariable("STORMRAVEN_DB", "$StormRavenRoot\kernel.db", "Machine")
 
-# 2. Seal Luci Cryptographic Key
-$LuciKeyPath = "$StormRavenRoot\Luci.key"
-if (-not (Test-Path $LuciKeyPath)) {
-    Set-Content -Path $LuciKeyPath -Value "SR-LUCI-INFINITY-SOVEREIGN-KEY-v3.3" -Encoding UTF8
-}
-Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
+# 2. No shared or pre-sealed key (removed in 4.0.4). The only credential
+# this installer creates is the per-machine gateway token below, at
+# C:\ProgramData\StormRaven\gateway.token. Any key shipped by an older
+# build must be treated as exposed and rotated; it is not recreated here.
 
 # 2b. Provision Bifrost gateway token (Heimdall zero-trust). The kernel
 # gateway fail-closes every route when STORMRAVEN_GATEWAY_TOKEN is unset,
@@ -59,12 +57,23 @@ if (Test-Path $GatewayTokenPath) {
     Set-Content -Path $GatewayTokenPath -Value $GatewayToken -Encoding ASCII -NoNewline
     icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
 }
+if (-not $GatewayToken -or $GatewayToken.Length -lt 32) {
+    Write-Host "ERROR: gateway token at $GatewayTokenPath is missing or too short - failing closed, nothing else will be installed." -ForegroundColor Red
+    exit 1
+}
+icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
+# gateway.token is the source of truth; the Machine env var is published
+# from it only because the kernel reads STORMRAVEN_GATEWAY_TOKEN.
 [Environment]::SetEnvironmentVariable("STORMRAVEN_GATEWAY_TOKEN", $GatewayToken, "Machine")
 $env:STORMRAVEN_GATEWAY_TOKEN = $GatewayToken
 $HudUrl = "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=$GatewayToken"
 Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEWAY_TOKEN set)" -ForegroundColor Green
 
 
+# NOTE (4.0.4): the downloadable bundle is still the v4.0.2 release asset and
+# the installer copy inside it predates PR #149 and this fix. This repo
+# installer is the source of truth; the bundle must be rebuilt before any
+# 4.0.4 release. No release is made by this change.
 # 3. Download or extract self-contained StormRaven-Win11-Full.zip bundle (SHA-256 verified)
 $ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip"
 $ShaUrl  = "$ZipUrl.sha256"
@@ -82,6 +91,10 @@ if (Test-Path $LocalBundle) {
     Write-Host "==> [2/7] Downloading StormRaven OS Windows 11 Full Bundle ($ZipUrl)..." -ForegroundColor Cyan
     & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
     & curl.exe -fsSL --retry 3 -o $ShaPath $ShaUrl
+    if (-not (Test-Path $ZipPath)) {
+        Write-Host "ERROR: bundle download failed ($ZipUrl) - failing closed." -ForegroundColor Red
+        exit 1
+    }
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
@@ -100,6 +113,10 @@ if (Test-Path $LocalBundle) {
         }
         Expand-Archive -Path $ZipPath -DestinationPath "$env:TEMP\sr-win11-extract" -Force
         $Extracted = "$env:TEMP\sr-win11-extract\StormRaven-Win11-Full"
+        if (-not (Test-Path $Extracted)) {
+            Write-Host "ERROR: bundle did not contain the expected folder ($Extracted) - failing closed." -ForegroundColor Red
+            exit 1
+        }
         if (Test-Path $Extracted) {
             Copy-Item -Path "$Extracted\bin\*" -Destination $BinDir -Recurse -Force
             Copy-Item -Path "$Extracted\python\*" -Destination $PythonDir -Recurse -Force
@@ -171,10 +188,10 @@ echo.
 exit /b 0
 
 :status
-echo === [Hlidskjalf] StormRaven OS Windows 11 Edition v4.0.0 Status ===
+echo === [Hlidskjalf] StormRaven OS Windows 11 Edition v4.0.4 Status ===
 echo Edition:  StormRaven OS for Windows 11 (All-Father / Ymir Edition)
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
-echo Luci Key: AUTHORIZED ($LuciKeyPath)
+if exist "$GatewayTokenPath" (echo Gateway token: present, value not shown) else (echo Gateway token: MISSING - gateway fails closed)
 echo Monitor:  HP w2558hc (1920x1200@60Hz) / HP W2072a (1600x900@60Hz) Ready
 curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/status"
 echo.
@@ -186,9 +203,9 @@ exit /b 0
 
 :luci
 echo === [Luci] Cryptographic Identity ^& Sovereign Key ===
-echo   Status:   [AUTHORIZED]
-echo   Key Path: $LuciKeyPath
-type "$LuciKeyPath"
+echo   Shared key: none - removed in 4.0.4
+echo   Token file: $GatewayTokenPath
+if exist "$GatewayTokenPath" (echo   Status: per-machine token present, value not shown) else (echo   Status: MISSING - gateway fails closed)
 exit /b 0
 
 :ai
@@ -198,16 +215,18 @@ echo.
 exit /b 0
 
 :realms
+echo Realms are not probed individually by this CLI; gateway health:
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || echo gateway unreachable
 echo === [Yggdrasil] The Nine Realms Health Matrix (Windows 11 Host) ===
-echo   Asgard       [ONLINE]  Persona Matrix ^& Sovereign Command
-echo   Vanaheim     [ONLINE]  Vitality Monitor ^& Host Sensors
-echo   Muspelheim   [STANDBY] Chaos Engine ^& Threat Wall
-echo   Jotunheim    [ONLINE]  Deep Archive ^& SHA-256 Forensic Ledger
-echo   Svartalfheim [ONLINE]  Ymir Binary Forge ^& Native .NET 8 Kernel
-echo   Midgard      [ONLINE]  Bifrost Gateway (:8787) ^& Named Pipe IPC
-echo   Alfheim      [ONLINE]  Ymir 3-Panel Cryo-Glass HUD
-echo   Niflheim     [ONLINE]  Snapshot Manager ($VoidDir\niflheim)
-echo   Helheim      [ARMED]   Isolation Vault ($VoidDir\helheim)
+echo   Asgard       [UNKNOWN]  Persona Matrix ^& Sovereign Command
+echo   Vanaheim     [UNKNOWN]  Vitality Monitor ^& Host Sensors
+echo   Muspelheim   [UNKNOWN] Chaos Engine ^& Threat Wall
+echo   Jotunheim    [UNKNOWN]  Deep Archive ^& SHA-256 Forensic Ledger
+echo   Svartalfheim [UNKNOWN]  Ymir Binary Forge ^& Native .NET 8 Kernel
+echo   Midgard      [UNKNOWN]  Bifrost Gateway (:8787) ^& Named Pipe IPC
+echo   Alfheim      [UNKNOWN]  Ymir 3-Panel Cryo-Glass HUD
+echo   Niflheim     [UNKNOWN]  Snapshot Manager ($VoidDir\niflheim)
+echo   Helheim      [UNKNOWN]   Isolation Vault ($VoidDir\helheim)
 exit /b 0
 
 :odin
@@ -267,11 +286,11 @@ exit /b 0
 
 :hp
 reg.exe import "$DriversDir\HP-w2558hc-Win11.reg" 2>nul
-echo [StormRaven HP Driver] HP w2558hc 1920x1200@60Hz WUXGA profile applied.
+echo [StormRaven HP Driver] HP w2558hc 1920x1200@60Hz WUXGA profile import attempted.
 exit /b 0
 
 :desktop
-start msedge --app="$CloudUrl/?mode=win11" 2>nul || start chrome --app="$CloudUrl/?mode=win11" 2>nul || start "$CloudUrl/?mode=win11"
+start msedge --app="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%" 2>nul || start chrome --app="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%" 2>nul || start "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%"
 exit /b 0
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven.cmd" -Value $CliContent -Encoding ASCII
@@ -300,13 +319,13 @@ Set-Content -Path "$env:SystemRoot\System32\sr-install.cmd" -Value $WingetCmd -E
 $WinUpdateCmd = @"
 @echo off
 if /I "%~1"=="--status-json" (
-    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.4","action":"check","syncState":"UNKNOWN","autoUpdatesEnabled":null,"pendingCount":null,"rebootRequired":null,"note":"update state not probed by this CLI"}
     exit /b 0
 )
 if /I "%~1"=="--apply-json" (
     UsoClient.exe StartInteractiveScan >nul 2>&1
     winget upgrade --all --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
-    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 11 Sovereign Update Engine","version":"4.0.4","action":"apply","syncState":"TRIGGERED_NOT_VERIFIED","autoUpdatesEnabled":null,"pendingCount":null,"installLog":"Windows Update scan + Winget package upgrades triggered; completion not verified.","rebootRequired":null}
     exit /b 0
 )
 echo === StormRaven OS Windows 11 Update Engine ===
@@ -325,27 +344,27 @@ $WinVpnCmd = @"
 if /I "%~1"=="killswitch" (
     if /I "%~2"=="on" (
         netsh advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound >nul 2>&1
-        echo {"interface":"wg0","status":"connected","killswitch":"on","platform":"windows11-wf"}
+        echo {"interface":null,"status":"killswitch_on_tunnel_not_verified","killswitch":"on","platform":"windows11-wf"}
         exit /b 0
     ) else (
         netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound >nul 2>&1
-        echo {"interface":"wg0","status":"disconnected","killswitch":"off","platform":"windows11-wf"}
+        echo {"interface":null,"status":"killswitch_off_tunnel_not_verified","killswitch":"off","platform":"windows11-wf"}
         exit /b 0
     )
 )
-echo {"interface":"wg0","status":"ready","killswitch":"armed","endpoint":"wireguard-win64","platform":"windows11"}
+echo {"interface":null,"status":"unknown","killswitch":"unknown","endpoint":null,"note":"WireGuard tunnel not probed","platform":"windows11"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-vpn.cmd" -Value $WinVpnCmd -Encoding ASCII
 
 $WinVmCmd = @"
 @echo off
-echo {"hypervisor":"Windows 11 Hyper-V & WHPX","status":"online","virtualization":"hardware-assisted","platform":"windows11"}
+echo {"hypervisor":"Windows 11 Hyper-V ^& WHPX","status":"unknown","virtualization":null,"note":"Hyper-V not probed","platform":"windows11"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-vm.cmd" -Value $WinVmCmd -Encoding ASCII
 
 $WinForensicsCmd = @"
 @echo off
-echo {"subsystem":"Jotunheim & Heketa Windows 11 Forensics","status":"verified","chainOfCustody":"SHA-256 Get-FileHash + EventLog Audit","luciSeal":"AUTHORIZED","platform":"windows11"}
+echo {"subsystem":"Jotunheim ^& Heketa Windows 11 Forensics","status":"unknown","chainOfCustody":"SHA-256 Get-FileHash + EventLog Audit","note":"forensics chain not probed","platform":"windows11"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-forensics.cmd" -Value $WinForensicsCmd -Encoding ASCII
 
@@ -356,7 +375,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\demogorgon.py" (
     python "$PythonDir\demogorgon.py" %1 %2 %3
 ) else (
-    echo {"module":"Demogorgon Endlessh Tarpit & Lynn Honeycomb Defense","active":true,"port":2222,"platform":"windows11"}
+    echo {"module":"Demogorgon Endlessh Tarpit ^& Lynn Honeycomb Defense","active":false,"status":"unknown - python module not installed","port":null,"platform":"windows11"}
 )
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-demogorgon.cmd" -Value $WinDemogorgonCmd -Encoding ASCII
@@ -372,30 +391,46 @@ if (Test-Path "$BinDir\StormRaven.Kernel.exe") {
     Register-ScheduledTask -TaskName "StormRavenKernel" -Action $Action -Trigger $Trigger -Principal $Principal -Description "StormRaven OS Kernel & Bifrost Gateway (:8787) [Sandboxed LocalService]" -Force | Out-Null
 }
 
-# 8. Create Desktop & Start Menu Shortcuts for StormRaven OS + All 36 Apps
-Write-Host "==> [7/7] Creating Windows 11 Desktop & Start Menu App Shortcuts (All 36 Apps)..." -ForegroundColor Cyan
+# 8. Create Desktop & Start Menu Shortcuts for StormRaven OS + StormRaven Apps
+Write-Host "==> [7/7] Creating Windows 11 Desktop & Start Menu App Shortcuts (StormRaven Apps)..." -ForegroundColor Cyan
 $WshShell = New-Object -ComObject WScript.Shell
+
+# Shortcut icon: a real .ico if one was bundled, else the kernel exe icon.
+# PNGs are not used - .lnk IconLocation does not render them reliably.
+$SrIcon = $null
+foreach ($IconCandidate in @("$StormRavenRoot\stormraven.ico", "$WebappDir\stormraven.ico", "$BinDir\StormRaven.Kernel.exe")) {
+    if (-not $SrIcon -and (Test-Path $IconCandidate)) { $SrIcon = "$IconCandidate,0" }
+}
 
 function New-SrShortcut($Path, $Target, $ArgsStr, $Desc) {
     $s = $WshShell.CreateShortcut($Path)
     $s.TargetPath = $Target
     if ($ArgsStr) { $s.Arguments = $ArgsStr }
     $s.Description = $Desc
+    if ($SrIcon -and ($Desc -match "StormRaven|Odin|Heimdall|Ymir|Realms|Freya")) { $s.IconLocation = $SrIcon }
     $s.Save()
 }
 
-New-SrShortcut "$DesktopDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=$HudUrl" "StormRaven OS Ymir HUD & 37-App Command Center"
-New-SrShortcut "$StartMenuDir\StormRaven OS (Windows 11 Edition).lnk" "msedge.exe" "--app=$HudUrl" "StormRaven OS Ymir HUD & 37-App Command Center"
+$BrowserCandidates = @(
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+)
+$BrowserExe = $BrowserCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $BrowserExe) { $BrowserExe = "msedge.exe" }
+
+New-SrShortcut "$DesktopDir\StormRaven OS (Windows 11 Edition).lnk" $BrowserExe "--app=$HudUrl" "StormRaven OS Ymir HUD & Command Center"
+New-SrShortcut "$StartMenuDir\StormRaven OS (Windows 11 Edition).lnk" $BrowserExe "--app=$HudUrl" "StormRaven OS Ymir HUD & Command Center"
 New-SrShortcut "$DesktopDir\Check & Install Updates.lnk" "cmd.exe" "/c stormraven update & pause" "Check & Install StormRaven OS + Windows 11 Updates"
 New-SrShortcut "$StartMenuDir\Check & Install Updates.lnk" "cmd.exe" "/c stormraven update & pause" "Check & Install StormRaven OS + Windows 11 Updates"
-New-SrShortcut "$DesktopDir\Sovereign Banking & Check Deposit.lnk" "msedge.exe" "--app=$CloudUrl/Sovereign" "Sovereign Same-Day ACH Transfers & Mobile Check Deposit (mRDC)"
-New-SrShortcut "$StartMenuDir\Sovereign Banking & Check Deposit.lnk" "msedge.exe" "--app=$CloudUrl/Sovereign" "Sovereign Same-Day ACH Transfers & Mobile Check Deposit (mRDC)"
+New-SrShortcut "$DesktopDir\Sovereign Banking & Check Deposit.lnk" $BrowserExe "--app=$CloudUrl/Sovereign" "Sovereign Same-Day ACH Transfers & Mobile Check Deposit (mRDC)"
+New-SrShortcut "$StartMenuDir\Sovereign Banking & Check Deposit.lnk" $BrowserExe "--app=$CloudUrl/Sovereign" "Sovereign Same-Day ACH Transfers & Mobile Check Deposit (mRDC)"
 New-SrShortcut "$DesktopDir\Odin Pantheon Terminal.lnk" "cmd.exe" "/k stormraven status" "StormRaven Odin Pantheon & Void Shell"
 New-SrShortcut "$DesktopDir\HP w2558hc Display Setup.lnk" "cmd.exe" "/c stormraven hp & pause" "Configure HP w2558hc 1920x1200@60Hz WUXGA Profile"
 
 $WinApps = @(
-    @{ Name="00 - Sovereign Banking & Check Deposit"; Target="msedge.exe"; Args="--app=$CloudUrl/Sovereign" },
-    @{ Name="01 - StormRaven All 37 Apps"; Target="msedge.exe"; Args="--app=$HudUrl" },
+    @{ Name="00 - Sovereign Banking & Check Deposit"; Target=$BrowserExe; Args="--app=$CloudUrl/Sovereign" },
+    @{ Name="01 - StormRaven Ymir HUD"; Target=$BrowserExe; Args="--app=$HudUrl" },
     @{ Name="02 - Odin Pantheon Terminal"; Target="cmd.exe"; Args="/k stormraven status" },
     @{ Name="03 - Sovereign AI (Freya & Odin)"; Target="cmd.exe"; Args="/k stormraven ai" },
     @{ Name="04 - Heimdall Security & Luci Key"; Target="cmd.exe"; Args="/k stormraven luci" },
@@ -416,11 +451,12 @@ foreach ($app in $WinApps) {
     New-SrShortcut "$StartMenuDir\$($app.Name).lnk" $app.Target $app.Args $app.Name
 }
 
-Start-Process "msedge.exe" -ArgumentList "--app=$HudUrl" -ErrorAction SilentlyContinue
+if (-not (Test-Path $GatewayTokenPath)) { Write-Host "ERROR: gateway token missing - not launching HUD without it." -ForegroundColor Red; exit 1 }
+Start-Process $BrowserExe -ArgumentList "--app=$HudUrl" -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "=======================================================================" -ForegroundColor Green
-Write-Host " ✦ STORMRAVEN OS v4.0.0 (WINDOWS 11 EDITION) IS LIVE & DECKED OUT!" -ForegroundColor Green
+Write-Host " ✦ STORMRAVEN OS v4.0.4 (WINDOWS 11 EDITION) IS LIVE & DECKED OUT!" -ForegroundColor Green
 Write-Host "   • Native Kernel:  Running on http://127.0.0.1:8787 (Auto-starts at logon)" -ForegroundColor White
 Write-Host "   • Desktop Apps:   'StormRaven OS' + 'All-StormRaven-Apps' folder on Desktop" -ForegroundColor White
 Write-Host "   • CLI & Runes:    stormraven status | fehu | algiz | isa | raido" -ForegroundColor White

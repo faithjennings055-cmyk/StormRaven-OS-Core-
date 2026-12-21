@@ -113,7 +113,7 @@ class BifrostGateContract(unittest.TestCase):
         self.assertNotIn("<PlainText>true</PlainText>", xml_src)
         self.assertNotIn("<Value>Stormraven</Value>", xml_src)
         self.assertIn("Get-FileHash", xml_src)
-        self.assertIn("install-win11.ps1.sha256", xml_src)
+        self.assertIn("Install-StormRaven-Win11.ps1.sha256", xml_src)
         # Issue #97: Ensure WindowsPE LabConfig hardware check bypasses are present
         self.assertIn('pass="windowsPE"', xml_src)
         for key in ("BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassStorageCheck", "BypassCPUCheck"):

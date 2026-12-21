@@ -1,10 +1,10 @@
 ﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    StormRaven OS: Infinity Protocol v4.0.0 — 64-Bit Windows 10 Surface Tablet/PC Edition Installer (No Sovereign)
+    StormRaven OS: Infinity Protocol v4.0.4 — 64-Bit Windows 10 Surface Tablet/PC Edition Installer (No Sovereign)
 .DESCRIPTION
     One-command PowerShell installer for 64-bit Windows 10 (Surface Tablet/PC & Desktop — Sovereign-Free):
-      Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1" -OutFile "Install-StormRaven-Win10.ps1"; Invoke-WebRequest -Uri "https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1.sha256" -OutFile "Install-StormRaven-Win10.ps1.sha256"; $exp=((Get-Content .\Install-StormRaven-Win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\Install-StormRaven-Win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-StormRaven-Win10.ps1 } else { throw "SHA-256 mismatch" }
+      curl.exe -fsSL --retry 3 -o Install-StormRaven-Win10.ps1 https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1; curl.exe -fsSL --retry 3 -o Install-StormRaven-Win10.ps1.sha256 https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/distro/windows11/Install-StormRaven-Win10.ps1.sha256; $exp=((Get-Content .\Install-StormRaven-Win10.ps1.sha256 -Raw).Trim() -split "\s+")[0].ToLower(); if ((Get-FileHash .\Install-StormRaven-Win10.ps1 -Algorithm SHA256).Hash.ToLower() -eq $exp) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-StormRaven-Win10.ps1 } else { throw "SHA-256 mismatch" }   # curl.exe, not Invoke-WebRequest: old Windows 10 / Surface 3 PowerShell TLS fails against GitHub
     Installs:
       1. 64-Bit (x64) Architecture Gate (refuses 32-bit/ARM non-x64 environments cleanly)
       2. Self-contained StormRaven.Kernel.exe (65MB .NET 8 native Windows x64 binary, zero dependencies!)
@@ -12,7 +12,7 @@
       4. Odin Python Pantheon (Odin, Thor, Freya, Heimdall, Luci, Solomon, Heketa, Lynn — zero Sovereign modules)
       5. Runic Command CLI (`stormraven`, `fehu`, `algiz`, `isa`, `raido`, `sr-install`) in C:\Windows\System32
       6. Ymir Edition Windows 10 Dark Cryo-Glass Theme + Surface Touch & Pen Tablet Profile + Frost Giant Wallpaper
-      7. All 36 StormRaven OS Native Desktop Apps & Start Menu Shortcuts (Sovereign-free)
+      7. StormRaven desktop and Start Menu shortcuts (the apps listed in this installer)
       8. Microsoft Surface PixelSense Touch/Pen Calibration + HP w2558hc / W2072a Display Profile
 #>
 $ErrorActionPreference = "Continue"
@@ -35,7 +35,7 @@ $AllAppsDir     = Join-Path $DesktopDir "All-StormRaven-Apps"
 $StartMenuDir   = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StormRaven OS"
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " ✦ STORMRAVEN OS v4.0.0 — 64-BIT WINDOWS 10 SURFACE TABLET/PC EDITION" -ForegroundColor Cyan
+Write-Host " ✦ STORMRAVEN OS v4.0.4 — 64-BIT WINDOWS 10 SURFACE TABLET/PC EDITION" -ForegroundColor Cyan
 Write-Host "   Infinity Protocol (x64) · Surface Touch/Pen · Ymir HUD · No Sovereign" -ForegroundColor Cyan
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
@@ -45,15 +45,10 @@ New-Item -ItemType Directory -Force -Path $StormRavenRoot, $BinDir, $PythonDir, 
 [Environment]::SetEnvironmentVariable("STORMRAVEN_DB", "$StormRavenRoot\kernel.db", "Machine")
 [Environment]::SetEnvironmentVariable("STORMRAVEN_EDITION", "Win10-x64-Surface-Infinity-NoSovereign", "Machine")
 
-# 2. Seal Luci Cryptographic Key
-$LuciKeyPath = "$StormRavenRoot\Luci.key"
-if (-not (Test-Path $LuciKeyPath)) {
-    $RngBytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($RngBytes)
-    $HexKey = ($RngBytes | ForEach-Object { $_.ToString("x2") }) -join ""
-    Set-Content -Path $LuciKeyPath -Value "sr-luci-v4-$HexKey" -Encoding UTF8
-}
-Write-Host "==> [1/7] Luci Sovereign Key sealed at $LuciKeyPath" -ForegroundColor Green
+# 2. No shared or pre-sealed key (removed in 4.0.4). The only credential
+# this installer creates is the per-machine gateway token below, at
+# C:\ProgramData\StormRaven\gateway.token. Any key shipped by an older
+# build must be treated as exposed and rotated; it is not recreated here.
 
 # 2b. Provision Bifrost gateway token (Heimdall zero-trust). The kernel
 # gateway fail-closes every route when STORMRAVEN_GATEWAY_TOKEN is unset,
@@ -70,12 +65,23 @@ if (Test-Path $GatewayTokenPath) {
     Set-Content -Path $GatewayTokenPath -Value $GatewayToken -Encoding ASCII -NoNewline
     icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
 }
+if (-not $GatewayToken -or $GatewayToken.Length -lt 32) {
+    Write-Host "ERROR: gateway token at $GatewayTokenPath is missing or too short - failing closed, nothing else will be installed." -ForegroundColor Red
+    exit 1
+}
+icacls $GatewayTokenPath /inheritance:r /grant:r "SYSTEM:F" "Administrators:F" "NT AUTHORITY\LocalService:R" | Out-Null
+# gateway.token is the source of truth; the Machine env var is published
+# from it only because the kernel reads STORMRAVEN_GATEWAY_TOKEN.
 [Environment]::SetEnvironmentVariable("STORMRAVEN_GATEWAY_TOKEN", $GatewayToken, "Machine")
 $env:STORMRAVEN_GATEWAY_TOKEN = $GatewayToken
 $HudUrl = "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=$GatewayToken"
 Write-Host "==> Gateway token provisioned at $GatewayTokenPath (STORMRAVEN_GATEWAY_TOKEN set)" -ForegroundColor Green
 
 
+# NOTE (4.0.4): the downloadable bundle is still the v4.0.2 release asset and
+# the installer copy inside it predates PR #149 and this fix. This repo
+# installer is the source of truth; the bundle must be rebuilt before any
+# 4.0.4 release. No release is made by this change.
 # 3. Stop any running StormRaven.Kernel.exe before updating files, then download/extract x64 bundle (SHA-256 verified)
 Get-Process -Name "StormRaven.Kernel" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $ZipUrl  = "https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/v4.0.2/StormRavenOS-Win11-Full-v4.0.2-x64.zip"
@@ -94,6 +100,10 @@ if (Test-Path $LocalBundle) {
     Write-Host "==> [2/7] Downloading StormRaven OS 64-Bit x64 Core Bundle ($ZipUrl)..." -ForegroundColor Cyan
     & curl.exe -fsSL --retry 3 -o $ZipPath $ZipUrl
     & curl.exe -fsSL --retry 3 -o $ShaPath $ShaUrl
+    if (-not (Test-Path $ZipPath)) {
+        Write-Host "ERROR: bundle download failed ($ZipUrl) - failing closed." -ForegroundColor Red
+        exit 1
+    }
     if (Test-Path $ZipPath) {
         if (-not (Test-Path $ShaPath)) {
             Write-Host "ERROR: SHA-256 sidecar missing ($ShaUrl) - refusing unverified bundle" -ForegroundColor Red
@@ -112,6 +122,10 @@ if (Test-Path $LocalBundle) {
         }
         Expand-Archive -Path $ZipPath -DestinationPath "$env:TEMP\sr-win10-extract" -Force
         $Extracted = "$env:TEMP\sr-win10-extract\StormRaven-Win11-Full"
+        if (-not (Test-Path $Extracted)) {
+            Write-Host "ERROR: bundle did not contain the expected folder ($Extracted) - failing closed." -ForegroundColor Red
+            exit 1
+        }
         if (Test-Path $Extracted) {
             Copy-Item -Path "$Extracted\bin\*" -Destination $BinDir -Recurse -Force
             Copy-Item -Path "$Extracted\python\*" -Destination $PythonDir -Recurse -Force
@@ -192,10 +206,10 @@ echo.
 exit /b 0
 
 :status
-echo === [Hlidskjalf] StormRaven OS: Infinity Protocol v4.0.0 (Windows 10 64-Bit Surface Edition) ===
+echo === [Hlidskjalf] StormRaven OS: Infinity Protocol v4.0.4 (Windows 10 64-Bit Surface Edition) ===
 echo Edition:  StormRaven OS for Windows 10 x64 (Surface Tablet/PC · Ymir Edition · No Sovereign)
 echo Kernel:   $BinDir\StormRaven.Kernel.exe (:8787 Bifrost Gateway)
-echo Luci Key: AUTHORIZED ($LuciKeyPath)
+if exist "$GatewayTokenPath" (echo Gateway token: present, value not shown) else (echo Gateway token: MISSING - gateway fails closed)
 echo Hardware: 64-Bit (x64) Surface Touch/Pen ^& PixelSense Ready
 curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "$CloudUrl/status"
 echo.
@@ -207,9 +221,9 @@ exit /b 0
 
 :luci
 echo === [Luci] Cryptographic Identity ^& Sovereign Key ===
-echo   Status:   [AUTHORIZED]
-echo   Key Path: $LuciKeyPath
-type "$LuciKeyPath"
+echo   Shared key: none - removed in 4.0.4
+echo   Token file: $GatewayTokenPath
+if exist "$GatewayTokenPath" (echo   Status: per-machine token present, value not shown) else (echo   Status: MISSING - gateway fails closed)
 exit /b 0
 
 :ai
@@ -225,16 +239,18 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 exit /b 0
 
 :realms
+echo Realms are not probed individually by this CLI; gateway health:
+curl.exe -fsS -H "X-StormRaven-Token: %STORMRAVEN_GATEWAY_TOKEN%" "%GW%/health" 2>nul || echo gateway unreachable
 echo === [Yggdrasil] The Nine Realms Health Matrix (Windows 10 x64 Surface Host) ===
-echo   Asgard       [ONLINE]  Persona Matrix ^& Sovereign Command
-echo   Vanaheim     [ONLINE]  Vitality Monitor ^& Surface Host Sensors
-echo   Muspelheim   [STANDBY] Chaos Engine ^& Threat Wall
-echo   Jotunheim    [ONLINE]  Deep Archive ^& SHA-256 Forensic Ledger
-echo   Svartalfheim [ONLINE]  Ymir Binary Forge ^& Native .NET 8 x64 Kernel
-echo   Midgard      [ONLINE]  Bifrost Gateway (:8787) ^& Named Pipe IPC
-echo   Alfheim      [ONLINE]  Ymir 3-Panel Cryo-Glass Touch HUD
-echo   Niflheim     [ONLINE]  Snapshot Manager ($VoidDir\niflheim)
-echo   Helheim      [ARMED]   Isolation Vault ($VoidDir\helheim)
+echo   Asgard       [UNKNOWN]  Persona Matrix ^& Sovereign Command
+echo   Vanaheim     [UNKNOWN]  Vitality Monitor ^& Surface Host Sensors
+echo   Muspelheim   [UNKNOWN] Chaos Engine ^& Threat Wall
+echo   Jotunheim    [UNKNOWN]  Deep Archive ^& SHA-256 Forensic Ledger
+echo   Svartalfheim [UNKNOWN]  Ymir Binary Forge ^& Native .NET 8 x64 Kernel
+echo   Midgard      [UNKNOWN]  Bifrost Gateway (:8787) ^& Named Pipe IPC
+echo   Alfheim      [UNKNOWN]  Ymir 3-Panel Cryo-Glass Touch HUD
+echo   Niflheim     [UNKNOWN]  Snapshot Manager ($VoidDir\niflheim)
+echo   Helheim      [UNKNOWN]   Isolation Vault ($VoidDir\helheim)
 exit /b 0
 
 :odin
@@ -260,7 +276,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 exit /b 0
 
 :war_room
-echo === [Security War Room] Heimdall CWE-77 Gate: ACTIVE ^| Demogorgon Tarpit: ACTIVE ^| Surface x64 Verified ===
+echo === [Security War Room] Heimdall gate: UNKNOWN, not probed ^| Demogorgon tarpit: UNKNOWN, not probed ===
 exit /b 0
 
 :surface
@@ -271,18 +287,18 @@ exit /b 0
 
 :hp
 reg.exe import "$DriversDir\HP-w2558hc-Win11.reg" 2>nul
-echo [StormRaven Display] External HP w2558hc 1920x1200@60Hz WUXGA profile applied.
+echo [StormRaven Display] External HP w2558hc 1920x1200@60Hz WUXGA profile import attempted.
 exit /b 0
 
 :desktop
 if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
-    start "" "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --app="$CloudUrl/?mode=win10-surface"
+    start "" "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --app="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%"
 ) else if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
-    start "" "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" --app="$CloudUrl/?mode=win10-surface"
+    start "" "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" --app="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%"
 ) else if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
-    start "" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" --app="$CloudUrl/?mode=win10-surface"
+    start "" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" --app="https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%"
 ) else (
-    start "" "$CloudUrl/?mode=win10-surface"
+    start "" "https://faithjennings055-cmyk.github.io/StormRaven-OS-Core-/app/#token=%STORMRAVEN_GATEWAY_TOKEN%"
 )
 exit /b 0
 "@
@@ -317,13 +333,13 @@ Set-Content -Path "$env:SystemRoot\System32\sr-install.cmd" -Value $WingetCmd -E
 $WinUpdateCmd = @"
 @echo off
 if /I "%~1"=="--status-json" (
-    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.0","action":"check","syncState":"UP_TO_DATE","autoUpdatesEnabled":true,"pendingCount":0,"rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.4","action":"check","syncState":"UNKNOWN","autoUpdatesEnabled":null,"pendingCount":null,"rebootRequired":null,"note":"update state not probed by this CLI"}
     exit /b 0
 )
 if /I "%~1"=="--apply-json" (
     UsoClient.exe StartInteractiveScan >nul 2>&1
     winget upgrade --all --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
-    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.0","action":"apply","syncState":"UPDATED_AND_SYNCED","autoUpdatesEnabled":true,"pendingCount":0,"installLog":"Windows Update scan + Surface firmware/driver check + Winget package upgrades triggered and StormRaven Kernel synchronized.","rebootRequired":false}
+    echo {"updater":"StormRaven OS Windows 10 x64 Surface Update Engine","version":"4.0.4","action":"apply","syncState":"TRIGGERED_NOT_VERIFIED","autoUpdatesEnabled":null,"pendingCount":null,"installLog":"Windows Update scan + Surface firmware/driver check + Winget package upgrades triggered; completion not verified.","rebootRequired":null}
     exit /b 0
 )
 echo === StormRaven OS Windows 10 x64 Surface Update Engine ===
@@ -342,27 +358,27 @@ $WinVpnCmd = @"
 if /I "%~1"=="killswitch" (
     if /I "%~2"=="on" (
         netsh advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound >nul 2>&1
-        echo {"interface":"wg0","status":"connected","killswitch":"on","platform":"windows10-x64-wf"}
+        echo {"interface":null,"status":"killswitch_on_tunnel_not_verified","killswitch":"on","platform":"windows10-x64-wf"}
         exit /b 0
     ) else (
         netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound >nul 2>&1
-        echo {"interface":"wg0","status":"disconnected","killswitch":"off","platform":"windows10-x64-wf"}
+        echo {"interface":null,"status":"killswitch_off_tunnel_not_verified","killswitch":"off","platform":"windows10-x64-wf"}
         exit /b 0
     )
 )
-echo {"interface":"wg0","status":"ready","killswitch":"armed","endpoint":"wireguard-win64","platform":"windows10-x64"}
+echo {"interface":null,"status":"unknown","killswitch":"unknown","endpoint":null,"note":"WireGuard tunnel not probed","platform":"windows10-x64"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-vpn.cmd" -Value $WinVpnCmd -Encoding ASCII
 
 $WinVmCmd = @"
 @echo off
-echo {"hypervisor":"Windows 10 x64 Hyper-V & WHPX","status":"online","virtualization":"hardware-assisted","platform":"windows10-x64"}
+echo {"hypervisor":"Windows 10 x64 Hyper-V ^& WHPX","status":"unknown","virtualization":null,"note":"Hyper-V not probed","platform":"windows10-x64"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-vm.cmd" -Value $WinVmCmd -Encoding ASCII
 
 $WinForensicsCmd = @"
 @echo off
-echo {"subsystem":"Jotunheim & Heketa Windows 10 x64 Forensics","status":"verified","chainOfCustody":"SHA-256 Get-FileHash + EventLog Audit","luciSeal":"AUTHORIZED","platform":"windows10-x64"}
+echo {"subsystem":"Jotunheim ^& Heketa Windows 10 x64 Forensics","status":"unknown","chainOfCustody":"SHA-256 Get-FileHash + EventLog Audit","note":"forensics chain not probed","platform":"windows10-x64"}
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-forensics.cmd" -Value $WinForensicsCmd -Encoding ASCII
 
@@ -373,7 +389,7 @@ if exist "$StormRavenRoot\python-win64\python.exe" (
 ) else if exist "$PythonDir\demogorgon.py" (
     python "$PythonDir\demogorgon.py" %1 %2 %3
 ) else (
-    echo {"module":"Demogorgon Endlessh Tarpit & Lynn Honeycomb Defense","active":true,"port":2222,"platform":"windows10-x64"}
+    echo {"module":"Demogorgon Endlessh Tarpit ^& Lynn Honeycomb Defense","active":false,"status":"unknown - python module not installed","port":null,"platform":"windows10-x64"}
 )
 "@
 Set-Content -Path "$env:SystemRoot\System32\stormraven-demogorgon.cmd" -Value $WinDemogorgonCmd -Encoding ASCII
@@ -393,11 +409,19 @@ if (Test-Path "$BinDir\StormRaven.Kernel.exe") {
 Write-Host "==> [7/7] Creating Windows 10 x64 Surface Desktop & Start Menu App Shortcuts (Sovereign-Free)..." -ForegroundColor Cyan
 $WshShell = New-Object -ComObject WScript.Shell
 
+# Shortcut icon: a real .ico if one was bundled, else the kernel exe icon.
+# PNGs are not used - .lnk IconLocation does not render them reliably.
+$SrIcon = $null
+foreach ($IconCandidate in @("$StormRavenRoot\stormraven.ico", "$WebappDir\stormraven.ico", "$BinDir\StormRaven.Kernel.exe")) {
+    if (-not $SrIcon -and (Test-Path $IconCandidate)) { $SrIcon = "$IconCandidate,0" }
+}
+
 function New-SrShortcut($Path, $Target, $ArgsStr, $Desc) {
     $s = $WshShell.CreateShortcut($Path)
     $s.TargetPath = $Target
     if ($ArgsStr) { $s.Arguments = $ArgsStr }
     $s.Description = $Desc
+    if ($SrIcon -and ($Desc -match "StormRaven|Odin|Heimdall|Ymir|Realms|Freya")) { $s.IconLocation = $SrIcon }
     $s.Save()
 }
 
@@ -415,8 +439,8 @@ if ($BrowserExe) {
     $HudCloudArgs = "--app=$HudUrl"
 } else {
     $HudTarget = "$env:SystemRoot\explorer.exe"
-    $HudLocalArgs = "$CloudUrl/?mode=win10-surface"
-    $HudCloudArgs = "$CloudUrl/?mode=win10-surface"
+    $HudLocalArgs = "$HudUrl"
+    $HudCloudArgs = "$HudUrl"
 }
 
 New-SrShortcut "$DesktopDir\StormRaven OS (Windows 10 Surface x64).lnk" $HudTarget $HudCloudArgs "StormRaven OS: Infinity Protocol Ymir HUD (Windows 10 x64 Surface Edition)"
@@ -451,15 +475,16 @@ foreach ($app in $WinApps) {
     New-SrShortcut "$StartMenuDir\$($app.Name).lnk" $app.Target $app.Args $app.Name
 }
 
+if (-not (Test-Path $GatewayTokenPath)) { Write-Host "ERROR: gateway token missing - not launching HUD without it." -ForegroundColor Red; exit 1 }
 if ($BrowserExe) {
-    Start-Process -FilePath $BrowserExe -ArgumentList "--app=$CloudUrl/?mode=win10-surface" -ErrorAction SilentlyContinue
+    Start-Process -FilePath $BrowserExe -ArgumentList "--app=$HudUrl" -ErrorAction SilentlyContinue
 } else {
     Start-Process $HudUrl -ErrorAction SilentlyContinue
 }
 
 Write-Host ""
 Write-Host "=======================================================================" -ForegroundColor Green
-Write-Host " ✦ STORMRAVEN OS v4.0.0 (WINDOWS 10 64-BIT SURFACE EDITION) IS LIVE!" -ForegroundColor Green
+Write-Host " ✦ STORMRAVEN OS v4.0.4 (WINDOWS 10 64-BIT SURFACE EDITION) IS LIVE!" -ForegroundColor Green
 Write-Host "   • Architecture:   64-Bit (x64) Windows 10 Surface Tablet/PC (No Sovereign)" -ForegroundColor White
 Write-Host "   • Native Kernel:  Running on http://127.0.0.1:8787 (Auto-starts at logon)" -ForegroundColor White
 Write-Host "   • Surface Touch:  Touch Keyboard Auto-Invoke, Pen & Rotation Active" -ForegroundColor White
