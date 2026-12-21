@@ -252,14 +252,60 @@ FSTAB
   # Values pass via the environment, never string-interpolated into shell code.
   # BIOS grub-install is best-effort only on a UEFI-only check basis: UEFI is
   # the asserted path below; a BIOS failure is reported, not hidden.
-  SR_USER="${USERNAME_VAL}" SR_PASS="${PASSWORD_VAL}" SR_DISK="${TARGET_DISK}" SR_KVER="${KVER}" \
+  SR_USER="${USERNAME_VAL}" SR_PASS="${PASSWORD_VAL}" SR_DISK="${TARGET_DISK}" SR_KVER="${KVER}" SR_ROOT_UUID="${ROOT_UUID}" \
   chroot /mnt/sr-install /bin/bash -e <<'SRCHROOT'
     id -u "$SR_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo,video,input,audio "$SR_USER"
     echo "${SR_USER}:${SR_PASS}" | chpasswd
     passwd -l root
     # Installed-system hygiene: none of the live session's open doors ship.
-    rm -f /etc/sudoers.d/90-stormraven-live /usr/local/bin/stormraven-pam-check
-    sed -i '/stormraven-pam-check/d; /pam_permit\.so/d' /etc/pam.d/common-auth /etc/pam.d/common-account 2>/dev/null || true
+    # VM-proven 2026-12-21: scrubbing only common-* left pam_permit in
+    # /etc/pam.d/login and a Python PAM-free /usr/bin/login on disk, so the
+    # installed console accepted any username with no password at all.
+    rm -f /etc/sudoers.d/90-stormraven-live /usr/local/bin/stormraven-pam-check \
+          /usr/local/bin/stormraven-tty-login /usr/local/bin/stormraven-pam-auth
+    for pamf in /etc/pam.d/*; do
+      [ -f "$pamf" ] || continue
+      sed -i '/stormraven-pam-check/d; /^[[:space:]]*auth[[:space:]][[:space:]]*sufficient[[:space:]][[:space:]]*pam_permit/d; /^[[:space:]]*account[[:space:]][[:space:]]*sufficient[[:space:]][[:space:]]*pam_permit/d' "$pamf"
+    done
+    # pam_unix must actually gate auth, not be optional decoration.
+    sed -i 's/^[[:space:]]*auth[[:space:]][[:space:]]*optional[[:space:]][[:space:]]*pam_unix/auth requisite pam_unix/' /etc/pam.d/common-auth
+    grep -q '^auth requisite pam_unix' /etc/pam.d/common-auth || {
+      echo "CRITICAL: common-auth has no requisite pam_unix after scrub. Failing closed." >&2; exit 1; }
+    # Restore the real util-linux login. The builder stashes it at
+    # /usr/lib/stormraven/login.real before the live-session Python launcher
+    # overwrites /usr/bin/login; apt reinstall is only a network fallback.
+    if [ -f /usr/lib/stormraven/login.real ]; then
+      install -o root -g root -m 4755 /usr/lib/stormraven/login.real /usr/bin/login
+    else
+      DEBIAN_FRONTEND=noninteractive apt-get install --reinstall -y login >/dev/null 2>&1 || true
+    fi
+    if grep -q 'PAM-Free' /usr/bin/login 2>/dev/null; then
+      echo "CRITICAL: /usr/bin/login is still the PAM-free live launcher. Failing closed." >&2; exit 1
+    fi
+    # Shipped live account must not survive install with a usable password.
+    if [ "$SR_USER" != "ubuntu" ] && id -u ubuntu >/dev/null 2>&1; then
+      passwd -l ubuntu || true
+      usermod -s /usr/sbin/nologin ubuntu || true
+      gpasswd -d ubuntu sudo >/dev/null 2>&1 || true
+      rm -f /var/lib/AccountsService/users/ubuntu
+    fi
+    # Installed desktop behind the real login. The builder removes
+    # display-manager.service for the live session, so enable a DM here:
+    # gdm3 on Ubuntu edition, lightdm on Tiny. No autologin either way.
+    systemctl set-default graphical.target >/dev/null 2>&1 || true
+    mkdir -p /var/lib/AccountsService/users
+    if [ -f /lib/systemd/system/gdm3.service ] || [ -f /usr/lib/systemd/system/gdm3.service ]; then
+      systemctl enable gdm3 >/dev/null 2>&1 || ln -sf /lib/systemd/system/gdm3.service /etc/systemd/system/display-manager.service
+      printf '[User]\nSession=stormraven-gnome\nXSession=stormraven-gnome\nSystemAccount=false\n' > "/var/lib/AccountsService/users/$SR_USER"
+    elif [ -f /lib/systemd/system/lightdm.service ] || [ -f /usr/lib/systemd/system/lightdm.service ]; then
+      systemctl enable lightdm >/dev/null 2>&1 || ln -sf /lib/systemd/system/lightdm.service /etc/systemd/system/display-manager.service
+      mkdir -p /etc/lightdm/lightdm.conf.d
+      printf '[Seat:*]\nuser-session=stormraven-void\n' > /etc/lightdm/lightdm.conf.d/50-stormraven.conf
+      printf '[User]\nSession=stormraven-void\nXSession=stormraven-void\nSystemAccount=false\n' > "/var/lib/AccountsService/users/$SR_USER"
+    else
+      echo "CRITICAL: no display manager (gdm3/lightdm) in image; installed system would have no desktop. Failing closed." >&2; exit 1
+    fi
+    chmod 600 "/var/lib/AccountsService/users/$SR_USER" || true
     rm -rf /etc/systemd/system/getty@tty1.service.d /etc/systemd/system/getty@tty2.service.d \
            /etc/systemd/system/getty@tty3.service.d /etc/systemd/system/getty@tty4.service.d \
            /etc/systemd/system/getty@tty5.service.d /etc/systemd/system/getty@tty6.service.d \
@@ -276,7 +322,22 @@ FSTAB
     if ! grub-install --target=i386-pc --recheck "$SR_DISK"; then
       echo "WARNING: BIOS (i386-pc) grub-install failed; UEFI path is still asserted below." >&2
     fi
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --removable --recheck
+    # VM-proven 2026-12-21: signed/shim GRUB from a plain --removable install
+    # dropped to grub> with prefix=(hd0,gpt2)/boot/grub and never executed the
+    # stub config beside it. Install unsigned GRUB (embedded prefix to the
+    # root /boot/grub) for BOTH the removable fallback path and the internal
+    # bootloader-id path, then write stub configs in every directory a GRUB
+    # core might look in, each searching the root filesystem by UUID.
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --removable --no-uefi-secure-boot --recheck
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --no-nvram --no-uefi-secure-boot --recheck
+    for stubdir in /boot/efi/EFI/BOOT /boot/efi/EFI/StormRavenOS /boot/efi/EFI/ubuntu; do
+      mkdir -p "$stubdir"
+      cat > "$stubdir/grub.cfg" <<STUB
+search --no-floppy --fs-uuid --set=root $SR_ROOT_UUID
+set prefix=(\$root)/boot/grub
+configfile \$prefix/grub.cfg
+STUB
+    done
     update-grub
 SRCHROOT
 
@@ -289,6 +350,24 @@ SRCHROOT
   grep -q "vmlinuz-${KVER}" /mnt/sr-install/boot/grub/grub.cfg
   test -f "/mnt/sr-install/boot/vmlinuz-${KVER}"
   test -f "/mnt/sr-install/boot/initrd.img-${KVER}"
+  # Bootloader config chain, not just file existence (2026-12-21 grub> fail):
+  # every stub must search the actual root UUID and chain to /boot/grub.
+  for stub in EFI/BOOT/grub.cfg EFI/StormRavenOS/grub.cfg EFI/ubuntu/grub.cfg; do
+    grep -q "search --no-floppy --fs-uuid --set=root ${ROOT_UUID}" "/mnt/sr-install/boot/efi/${stub}"
+    grep -q 'configfile' "/mnt/sr-install/boot/efi/${stub}"
+  done
+  test -f /mnt/sr-install/boot/efi/EFI/StormRavenOS/grubx64.efi
+  # Real login + PAM gate on the installed system.
+  ! grep -q 'PAM-Free' /mnt/sr-install/usr/bin/login
+  ! grep -Eq '^[[:space:]]*(auth|account)[[:space:]]+sufficient[[:space:]]+pam_permit' /mnt/sr-install/etc/pam.d/login
+  grep -q '^auth requisite pam_unix' /mnt/sr-install/etc/pam.d/common-auth
+  test ! -e /mnt/sr-install/usr/local/bin/stormraven-tty-login
+  test ! -e /mnt/sr-install/usr/local/bin/stormraven-pam-auth
+  if [ "${USERNAME_VAL}" != "ubuntu" ] && grep -q '^ubuntu:' /mnt/sr-install/etc/shadow; then
+    grep -Eq '^ubuntu:[*!]' /mnt/sr-install/etc/shadow
+  fi
+  # Desktop: a display manager must be enabled for graphical boot.
+  test -e /mnt/sr-install/etc/systemd/system/display-manager.service
 
   echo " Syncing disks and unmounting /mnt/sr-install..."
   sync

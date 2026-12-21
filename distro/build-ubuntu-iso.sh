@@ -338,7 +338,7 @@ if [ "${TINY}" = "1" ]; then
 # under --no-install-recommends) and the installer tools stormraven-installer
 # shells out to. No display manager: the tty1 autologin fallback in
 # ~/.bash_profile starts Xorg/Openbox directly, which is the verified path.
-# Deliberately absent vs full: GNOME/gdm3/lightdm, Chrome, Falkon/QtWebEngine,
+# Deliberately absent vs full: GNOME/gdm3, Chrome, Falkon/QtWebEngine,
 # CUPS, SANE, PipeWire, ffmpeg, Timeshift. All are one apt-get away online.
 apt-get install -y --no-install-recommends \
   xorg \
@@ -351,6 +351,7 @@ apt-get install -y --no-install-recommends \
   xserver-xorg-video-nouveau \
   xserver-xorg-legacy \
   openbox \
+  lightdm \
   xterm \
   feh \
   python3-gi \
@@ -456,10 +457,21 @@ if [ -d "${REPO_ROOT}/webapp" ]; then
     (cd "${REPO_ROOT}/webapp" && npm install && npm run build) || echo "UI build failed, using existing artifacts if available"
 fi
 
+# Stash the real util-linux login BEFORE the includes tree overwrites
+# /usr/bin/login with the live-session PAM-free launcher. The installer
+# restores this copy on the installed system (VM-proven 2026-12-21:
+# without it, installed console login accepted any username, no password).
+$SUDO mkdir -p "${CHROOT_DIR}/usr/lib/stormraven"
+$SUDO cp -a "${CHROOT_DIR}/usr/bin/login" "${CHROOT_DIR}/usr/lib/stormraven/login.real"
+
 # Copy includes.chroot tree (/etc, /opt/stormraven, /usr/local/bin/stormraven)
 $SUDO cp -a "${SCRIPT_DIR}/live-build/config/includes.chroot/." "${CHROOT_DIR}/"
 # Stamp the centralized version AFTER the static tree copy so nothing stale wins.
 echo "${STORMRAVEN_VERSION}" | $SUDO tee "${CHROOT_DIR}/etc/stormraven-version" >/dev/null
+# Stamp the shipped local gateway's telemetry version from the same source
+# (it hardcoded v3.9.0 / Ubuntu 24.04; VM-proven stale 2026-12-21).
+$SUDO sed -i "s/v3\.9\.0/v${STORMRAVEN_VERSION}/g; s/\"3\.9\.0\"/\"${STORMRAVEN_VERSION}\"/g; s/24\.04 Noble/26.04 Resolute/g; s/Ubuntu 24\.04/Ubuntu 26.04/g" \
+  "${CHROOT_DIR}/usr/local/bin/stormraven-local-gateway" 2>/dev/null || true
 
 # Ensure latest Python Pantheon and Webapp files are in /opt/stormraven/
 $SUDO mkdir -p "${CHROOT_DIR}/opt/stormraven/python" "${CHROOT_DIR}/opt/stormraven/webapp"
@@ -1014,7 +1026,7 @@ else
 fi
 
 menuentry "Try or Install StormRaven OS 26.04 LTS (v__STORMRAVEN_VERSION__ - Linux 7.0 HWE)" {
-    echo "Rousing the raven... [Linux 7.0.0-42-generic HWE + 2011-2026 Firmware + Try/Install]"
+    echo "Rousing the raven... [Linux 7.0 HWE + 2011-2026 Firmware + Try/Install]"
     linux /casper/vmlinuz boot=casper quiet splash console=tty0 console=ttyS0,115200n8
     initrd /casper/initrd
 }
