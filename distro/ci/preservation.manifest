@@ -1,0 +1,20 @@
+# StormRaven OS — preservation manifest (deliberate cleanup, 2026-12-22)
+#
+# These two artifacts exist only as tracked files in git; no GitHub
+# Release asset matches their hashes yet. They must NOT be untracked
+# until this manifest has been exported and the published assets
+# verified by digest.
+#
+# Publish (owner, via Actions UI):
+#   Workflow: Export all builds (export-all-builds.yml)
+#   manifest: distro/ci/preservation.manifest
+#   tag:      archive-preservation-2026-12-22
+# The exporter joins the ISO parts, enforces the pinned SHA-256 of
+# the joined image, creates the release, uploads, and reads every
+# asset back. After it succeeds, verify asset digests, then untrack
+# archive/iso-release/*.part* and StormRavenOS-unsigned.ipa (sidecar
+# stays as hash record) in a follow-up PR.
+#
+# Format: <name> <url[,url...]> <sha256>
+StormRavenOS-ubuntu-24.04-amd64.iso https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/archive/iso-release/StormRavenOS-ubuntu-24.04-amd64.iso.part00,https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/archive/iso-release/StormRavenOS-ubuntu-24.04-amd64.iso.part01,https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/archive/iso-release/StormRavenOS-ubuntu-24.04-amd64.iso.part02 231a4272e8b36e3aa4a35ebe65d142784d30b9b2b5d67f1a30cccdcd0d0f2749
+StormRavenOS-unsigned.ipa https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/StormRavenOS-unsigned.ipa 03e342e6998cd0ce2fe896ab539335cb5018596393400cee74e22743805b28c1

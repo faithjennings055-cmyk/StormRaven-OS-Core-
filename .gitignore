@@ -26,8 +26,15 @@ __pycache__/
 # Binaries / release artifacts at any depth (publish to GitHub Releases)
 *.so
 *.ipa
+*.apk
 *.deb
+*.snap
 *.tar.gz
+*.iso
+*.iso.part*
+*.img
+*.dmg
+*.msi
 archive/iso-release/
 
 # Key / signing material — never commit (rotate anything already exposed)

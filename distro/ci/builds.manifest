@@ -30,6 +30,6 @@ StormRavenOS.apk  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/r
 StormRavenOS.ipa  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/builds-latest/StormRavenOS.ipa  64b4816d4943bc7ee2d67d169823ce78fa060b4dbbb725a869868e1a0058e373
 
 # --- Additional package files (version 3.9.0 as declared by the packages) ---
-stormraven-os_3.9.0_amd64.deb  https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/stormraven-os_3.9.0_amd64.deb  dc41de636fb75d6ee4e30f188c33172642f63b6134b65351e71ecc0c587f44ca
-stormraven-os_3.9.0_i386.deb  https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/stormraven-os_3.9.0_i386.deb  937f136803cd8f71f24d942fa7583576a1dfe72a25a35579b09f1d2b6a5ad578
-stormraven-os-3.9.0-i386-32bit.tar.gz  https://raw.githubusercontent.com/faithjennings055-cmyk/StormRaven-OS-Core-/main/releases/v3.9.0/stormraven-os-3.9.0-i386-32bit.tar.gz  4976f758629a09f78f58a53789922bcc6190cc58a335afd91005da92445f35ae
+stormraven-os_3.9.0_amd64.deb  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/builds-latest/stormraven-os_3.9.0_amd64.deb  dc41de636fb75d6ee4e30f188c33172642f63b6134b65351e71ecc0c587f44ca
+stormraven-os_3.9.0_i386.deb  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/builds-latest/stormraven-os_3.9.0_i386.deb  937f136803cd8f71f24d942fa7583576a1dfe72a25a35579b09f1d2b6a5ad578
+stormraven-os-3.9.0-i386-32bit.tar.gz  https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/download/builds-latest/stormraven-os-3.9.0-i386-32bit.tar.gz  4976f758629a09f78f58a53789922bcc6190cc58a335afd91005da92445f35ae
