@@ -245,9 +245,19 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 
 echo
-echo "[publish] -> $REPO tag $TAG"
-if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  echo "  release exists, deleting existing assets first so the tag mirrors this export"
+echo "[publish] -> $REPO tag $TAG (draft first: immutable releases reject asset uploads with HTTP 422)"
+# Immutable releases lock their asset list at publish time. Creating the
+# release live and uploading afterwards therefore fails (Export #12,
+# 2026-12-22: HTTP 422 on the ISO). The only safe order is draft ->
+# upload every asset -> verify -> publish.
+existing="$(gh api "repos/$REPO/releases?per_page=100" \
+  --jq "[.[] | select(.tag_name == \"$TAG\")][0] // empty" 2>/dev/null || true)"
+if [ -n "$existing" ]; then
+  is_draft="$(printf '%s' "$existing" | jq -r '.draft')"
+  if [ "$is_draft" != "true" ]; then
+    die "release $TAG already exists and is published (immutable); its assets cannot be changed. Re-run with a fresh tag (e.g. ${TAG}-r2). Nothing was uploaded."
+  fi
+  echo "  draft release exists, deleting its assets so the tag mirrors this export"
   for a in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'); do
     gh release delete-asset "$TAG" "$a" --repo "$REPO" --yes >/dev/null 2>&1 || true
   done
@@ -255,10 +265,33 @@ else
   gh release create "$TAG" --repo "$REPO" \
     --title "StormRaven OS builds $TAG" \
     --notes "Every build exported from every agent, with sidecars and a manifest. Each file was downloaded and hashed during the export." \
-    --latest=false
+    --draft --latest=false
 fi
 
 gh release upload "$TAG" "$STAGE"/* --repo "$REPO" --clobber
+
+echo "[verify] checking draft assets by digest before publishing"
+release_id="$(gh api "repos/$REPO/releases?per_page=100" \
+  --jq "[.[] | select(.tag_name == \"$TAG\")][0].id // empty")"
+[ -n "$release_id" ] || die "draft release $TAG not found after upload; not publishing"
+assets_json="$(gh api "repos/$REPO/releases/$release_id/assets?per_page=100")"
+rc=0
+for f in "$STAGE"/*; do
+  n="$(basename "$f")"
+  want_size="$(stat -c%s "$f")"
+  want_sha="$(sha256sum "$f" | cut -d' ' -f1)"
+  got="$(printf '%s' "$assets_json" | jq -r --arg n "$n" \
+    '[.[] | select(.name == $n)][0] | if . == null then "missing" else "\(.size) \(.digest // "nodigest")" end')"
+  case "$got" in
+    "$want_size sha256:$want_sha") echo "[ok]   $n (draft digest)" ;;
+    "$want_size nodigest") echo "[ok]   $n (draft size; no digest reported)" ;;
+    *) echo "[FAIL] $n draft asset mismatch: want '$want_size sha256:$want_sha', got '$got'"; rc=1 ;;
+  esac
+done
+[ "$rc" -eq 0 ] || die "draft verification failed; release $TAG left as draft, nothing published"
+
+echo "[publish] draft verified, publishing $TAG"
+gh release edit "$TAG" --repo "$REPO" --draft=false --latest=false
 
 echo "[verify] reading every asset back from the published URL"
 base="https://github.com/$REPO/releases/download/$TAG"
