@@ -12,7 +12,8 @@ https://github.com/faithjennings055-cmyk/StormRaven-OS-Core-/releases/tag/builds
 | `stormraven-os_3.9.0_amd64.deb` | 664,068 | `dc41de636fb75d6ee4e30f188c33172642f63b6134b65351e71ecc0c587f44ca` |
 | `stormraven-os_3.9.0_i386.deb` | 9,653,976 | `937f136803cd8f71f24d942fa7583576a1dfe72a25a35579b09f1d2b6a5ad578` |
 
-The `.sha256` sidecars stay here as the in-repo hash record. The
+The table above is the in-repo hash record (sidecars were removed
+with the binaries; the repo sidecar test requires artifacts present). The
 duplicate `profiles/` copies were removed; canonical Apple profiles
 live in [`../../docs/profiles/`](../../docs/profiles/) (Pages-served).
 Scripts in this folder are historical — current installers are in
