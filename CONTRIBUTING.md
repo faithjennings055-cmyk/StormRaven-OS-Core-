@@ -10,8 +10,8 @@ See the repository map in [README.md](README.md) and the
 - ISO/distro work → `distro/` (builder scripts at its root, live-build
   config under `distro/live-build/`, Windows under `distro/windows11/`)
 - Public web pages → `docs/` (GitHub Pages root; `docs/index.html` is the
-  download page). Root `index.html`/`download.html` are older copies —
-  update `docs/index.html` first and keep warnings in sync.
+  download page). Root `index.html`/`download.html` are redirect stubs to the
+  Pages site — never put download content back in them.
 - Kernel/gateway → root C# project + `Kernel/`, `Core/`, `Contracts/`,
   `Ipc/`, `Storage/`, `Providers/`, `ContextBus/`
 - Python Pantheon → `StormRaven.Python/`
@@ -35,8 +35,11 @@ See the repository map in [README.md](README.md) and the
    in commits. Anything exposed is treated as burned and rotated by the
    owner; never reuse exposed signing material.
 5. **No new binaries in git.** ISOs, IPAs, DEBs, and tarballs go to GitHub
-   Releases. (`.gitignore` already says so; tracked legacy binaries are
-   historical and are removed only deliberately.)
+   Releases. (`.gitignore` enforces this; the deliberate cleanup of 2026-12-22
+   untracked the legacy binaries whose release copies were hash-verified.
+   `archive/iso-release/` parts and the root unsigned IPA stay tracked
+   until their preservation release is verified — see
+   `distro/ci/preservation.manifest`.)
 6. **Fail closed.** Auth, installer target selection, and destructive
    operations refuse on missing/ambiguous input. Tests assert refusal;
    never weaken a guard to make a test pass.

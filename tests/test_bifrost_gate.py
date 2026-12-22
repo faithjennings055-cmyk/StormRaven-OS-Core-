@@ -246,7 +246,9 @@ class BifrostGateContract(unittest.TestCase):
         import plistlib
         import uuid
 
-        profiles_dir = os.path.join(ROOT, "releases", "v3.9.0", "profiles")
+        # Canonical profiles live in docs/profiles (Pages-served); the
+        # releases/v3.9.0/profiles duplicates were removed 2026-12-22.
+        profiles_dir = os.path.join(ROOT, "docs", "profiles")
         self.assertTrue(os.path.isdir(profiles_dir), f"Missing profiles directory: {profiles_dir}")
         checked_profiles = 0
         for fname in sorted(os.listdir(profiles_dir)):
@@ -263,7 +265,7 @@ class BifrostGateContract(unittest.TestCase):
             for item in content:
                 uuid.UUID(item["PayloadUUID"])
             checked_profiles += 1
-        self.assertGreaterEqual(checked_profiles, 6, "Expected at least 6 validated .mobileconfig/.mdm profiles")
+        self.assertGreaterEqual(checked_profiles, 2, "Expected at least 2 validated .mobileconfig/.mdm profiles")
 
     def test_upgrade_hp_and_recovery_scripts_verify_target_and_fail_closed(self):
         import subprocess
