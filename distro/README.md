@@ -1,6 +1,6 @@
-# StormRaven OS 24.04 LTS (Ubuntu Noble Numbat) — Live Distro
+# StormRaven OS — Live Distro (Ubuntu 26.04 LTS)
 
-This directory contains the reproducible **Ubuntu 24.04 LTS (`noble`)** live distribution configuration and ISO builder for **StormRaven OS**.
+This directory contains the reproducible **Ubuntu 26.04 LTS (`resolute`)** live distribution configuration and ISO builders (Ubuntu + Tiny editions) for **StormRaven OS**. Source version: see [`../VERSION`](../VERSION). Note: sections below describing the older 24.04-era payload are historical until rewritten; `build-ubuntu-iso.sh` is the current builder.
 
 ## What is Baked into the Ubuntu 24.04 Live ISO
 
