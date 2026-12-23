@@ -950,8 +950,10 @@ EOF
 # Unmount chroot virtual filesystems before mksquashfs
 cleanup_mounts
 
-if [ "${TINY}" = "1" ]; then
-  echo "==> [5.9/7] Tiny prune (docs/locales/apt lists/build caches)..."
+# Shrink pass (both editions): docs/locales/apt lists are dead weight in a
+# live ISO; first online apt-get update restores lists, copyright files stay.
+echo "==> [5.9/7] Shrink prune (docs/locales/apt lists/build caches)..."
+if true; then
   $SUDO du -sh "${CHROOT_DIR}" || true
   # Units the shared config step links unconditionally but Tiny does not
   # install: dangling wants-symlinks would log load failures at boot.
@@ -982,6 +984,22 @@ if [ "${TINY}" = "1" ]; then
   $SUDO rm -rf "${CHROOT_DIR}/opt/stormraven/webapp/node_modules" \
                "${CHROOT_DIR}/opt/stormraven/webapp/.next/cache"
   $SUDO find "${CHROOT_DIR}/opt/stormraven" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+  $SUDO rm -rf "${CHROOT_DIR}/var/cache/apt"/* "${CHROOT_DIR}/var/cache/debconf"/*.dat-old 2>/dev/null || true
+  if [ "${TINY}" = "1" ]; then
+    # Tiny firmware diet: drop server/ARM/switch firmware an x86 live desktop
+    # never loads (measured Dec 2026: qcom 178MB, mellanox 62MB, prestera
+    # 33MB, netronome/dpaa2/qed/cxgb4/liquidio ~20MB raw). Kept: intel,
+    # amdgpu/radeon, nvidia, ath10/11/12k, brcm, rtw, qca, cypress, mediatek
+    # Wi-Fi, i915/xe, intel-ucode. Full edition keeps everything.
+    $SUDO rm -rf "${CHROOT_DIR}/usr/lib/firmware/qcom" \
+                 "${CHROOT_DIR}/usr/lib/firmware/mellanox" \
+                 "${CHROOT_DIR}/usr/lib/firmware/mrvl/prestera" \
+                 "${CHROOT_DIR}/usr/lib/firmware/netronome" \
+                 "${CHROOT_DIR}/usr/lib/firmware/dpaa2" \
+                 "${CHROOT_DIR}/usr/lib/firmware/qed" \
+                 "${CHROOT_DIR}/usr/lib/firmware/cxgb4" \
+                 "${CHROOT_DIR}/usr/lib/firmware/liquidio"
+  fi
   $SUDO du -sh "${CHROOT_DIR}" || true
 fi
 
@@ -996,7 +1014,7 @@ $SUDO chmod 644 "${ISO_STAGING}/casper/vmlinuz" "${ISO_STAGING}/casper/initrd"
 $SUDO chroot "${CHROOT_DIR}" dpkg-query -W --showformat='${Package} ${Version}\n' > "${ISO_STAGING}/casper/filesystem.manifest"
 
 $SUDO mksquashfs "${CHROOT_DIR}" "${ISO_STAGING}/casper/filesystem.squashfs" \
-  -comp xz -b 1M -noappend -e boot
+  -comp xz -b 1M -Xbcj x86 -noappend -e boot
 
 # Provide symlink in /live as well for compatibility
 ln -sf ../casper/vmlinuz "${ISO_STAGING}/live/vmlinuz"
