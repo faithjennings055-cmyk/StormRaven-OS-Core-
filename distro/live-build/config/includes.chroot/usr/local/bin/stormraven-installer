@@ -20,8 +20,11 @@
 # only from an empty /cdrom, and printed INSTALLATION COMPLETE for a disk
 # with no ESP filesystem, no GRUB and no kernel. Now: every prerequisite is
 # checked BEFORE any disk is touched, install runs under 'set -e', and
-# success is asserted (ESP vfat+mounted, BOOTX64.EFI, grub.cfg, vmlinuz,
-# initrd) before the word COMPLETE can print. Any failure = loud error.
+# success is asserted (ESP vfat+mounted, Faith.efi + BOOTX64.EFI fallback,
+# faith.conf with root UUID + SHA-256 pins, kernel/initrd on ESP) before
+# the word COMPLETE can print. Any failure = loud error.
+# Bootloader: Faith, StormRaven's own UEFI bootloader (distro/faith-
+# bootloader). No GRUB on the installed disk (Luci 2026-12-23). UEFI only.
 set -o pipefail
 
 VERSION="$(cat /etc/stormraven-version 2>/dev/null || echo 4.0.4)"
@@ -105,7 +108,7 @@ if [ "${1:-}" = "--status-json" ]; then
   "tools": [
     "gparted", "parted", "gdisk", "fdisk", "lvm2", "cryptsetup (LUKS)", "mdadm (RAID)",
     "ntfs-3g", "exfatprogs", "btrfs-progs", "xfsprogs", "dosfstools",
-    "efibootmgr", "grub-install (UEFI + BIOS)", "os-prober", "mokutil",
+    "efibootmgr", "Faith bootloader (UEFI)", "mokutil",
     "testdisk", "photorec", "ddrescue", "partclone", "smartctl", "nvme-cli",
     "timeshift", "chntpw", "lshw", "lspci", "lsusb", "inxi", "htop", "nmap"
   ]
@@ -142,6 +145,14 @@ install_to_disk() {
   for tool in parted partprobe wipefs mkfs.vfat mkfs.ext4 rsync blkid findmnt lsblk; do
     command -v "$tool" >/dev/null 2>&1 || { echo "CRITICAL: required tool '$tool' missing from live system. Nothing written." >&2; return 1; }
   done
+  if [ ! -d /sys/firmware/efi ]; then
+    echo "CRITICAL: not booted in UEFI mode. Faith is UEFI-only; reboot the live USB in UEFI mode. Nothing written." >&2
+    return 1
+  fi
+  if [ ! -f /usr/lib/stormraven/Faith.efi ]; then
+    echo "CRITICAL: Faith bootloader (/usr/lib/stormraven/Faith.efi) missing from live system. Nothing written." >&2
+    return 1
+  fi
   LIVE_KERNEL="$(find_live_kernel)"
   if [ -z "${LIVE_KERNEL}" ]; then
     echo "CRITICAL: no live kernel found (/run/casper-medium, /cdrom, /boot). Nothing written." >&2
@@ -184,14 +195,12 @@ install_to_disk() {
   # erasing a disk and claiming success. Mounts are cleaned up on any exit.
   set -e
   trap 'rc=$?; cleanup_install_mounts; if [ $rc -ne 0 ]; then echo "INSTALLATION FAILED (exit $rc). Target disk may be partially written; do NOT boot from it." >&2; fi' EXIT
-  echo " [1/6] Partitioning ${TARGET_DISK} (GPT: BIOS Boot + 512MB EFI + EXT4 Root)..."
+  echo " [1/6] Partitioning ${TARGET_DISK} (GPT: 512MB ESP for Faith+kernel+initrd + EXT4 Root)..."
   wipefs -a "${TARGET_DISK}"
   parted -s "${TARGET_DISK}" mklabel gpt
-  parted -s "${TARGET_DISK}" mkpart bios_grub 1MiB 3MiB
-  parted -s "${TARGET_DISK}" set 1 bios_grub on
-  parted -s "${TARGET_DISK}" mkpart ESP fat32 3MiB 515MiB
-  parted -s "${TARGET_DISK}" set 2 esp on
-  parted -s "${TARGET_DISK}" mkpart primary ext4 515MiB 100%
+  parted -s "${TARGET_DISK}" mkpart ESP fat32 1MiB 513MiB
+  parted -s "${TARGET_DISK}" set 1 esp on
+  parted -s "${TARGET_DISK}" mkpart primary ext4 513MiB 100%
   partprobe "${TARGET_DISK}" 2>/dev/null || true
   sleep 2
 
@@ -199,8 +208,8 @@ install_to_disk() {
   case "${TARGET_DISK}" in
     *nvme*|*mmcblk*|*loop*) P_PREFIX="${TARGET_DISK}p" ;;
   esac
-  local EFI_PART="${P_PREFIX}2"
-  local ROOT_PART="${P_PREFIX}3"
+  local EFI_PART="${P_PREFIX}1"
+  local ROOT_PART="${P_PREFIX}2"
 
   echo " [2/6] Formatting filesystems (${EFI_PART} FAT32, ${ROOT_PART} EXT4)..."
   mkfs.vfat -F 32 -n "SR_EFI" "${EFI_PART}"
@@ -248,10 +257,10 @@ FSTAB
     mount --bind "/${mp}" "/mnt/sr-install/${mp}"
   done
 
-  echo " [5/6] Installing GRUB bootloader (UEFI + BIOS) and rebuilding initramfs..."
+  echo " [5/6] Rebuilding initramfs and installing Faith bootloader..."
   # Values pass via the environment, never string-interpolated into shell code.
-  # BIOS grub-install is best-effort only on a UEFI-only check basis: UEFI is
-  # the asserted path below; a BIOS failure is reported, not hidden.
+  # Faith install itself runs after the chroot (plain file copies to the ESP
+  # + faith.conf), so no bootloader code executes during install.
   SR_USER="${USERNAME_VAL}" SR_PASS="${PASSWORD_VAL}" SR_DISK="${TARGET_DISK}" SR_KVER="${KVER}" SR_ROOT_UUID="${ROOT_UUID}" \
   chroot /mnt/sr-install /bin/bash -e <<'SRCHROOT'
     id -u "$SR_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo,video,input,audio "$SR_USER"
@@ -282,13 +291,25 @@ FSTAB
     if grep -q 'PAM-Free' /usr/bin/login 2>/dev/null; then
       echo "CRITICAL: /usr/bin/login is still the PAM-free live launcher. Failing closed." >&2; exit 1
     fi
-    # Shipped live account must not survive install with a usable password.
-    if [ "$SR_USER" != "ubuntu" ] && id -u ubuntu >/dev/null 2>&1; then
-      passwd -l ubuntu || true
-      usermod -s /usr/sbin/nologin ubuntu || true
-      gpasswd -d ubuntu sudo >/dev/null 2>&1 || true
-      rm -f /var/lib/AccountsService/users/ubuntu
-    fi
+    # Shipped live accounts must not survive install with a usable password.
+    # Run #7 VM proof (2026-12-21): locking only ubuntu left the shipped
+    # sudo account 'user' (uid 1002, password set) on the installed disk
+    # and GDM greeter. The builder creates ubuntu, stormraven and user,
+    # all with the live password; lock every one that is not the account
+    # the installer just created for the owner, and fail closed if any
+    # still has a usable password afterwards.
+    for shipped in ubuntu stormraven user; do
+      [ "$shipped" = "$SR_USER" ] && continue
+      id -u "$shipped" >/dev/null 2>&1 || continue
+      passwd -l "$shipped" || true
+      usermod -s /usr/sbin/nologin "$shipped" || true
+      gpasswd -d "$shipped" sudo >/dev/null 2>&1 || true
+      rm -f "/var/lib/AccountsService/users/$shipped"
+      case "$(passwd -S "$shipped" 2>/dev/null | awk '{print $2}')" in
+        L|LK|NP) ;;
+        *) echo "CRITICAL: shipped account '$shipped' still has a usable password after lock. Failing closed." >&2; exit 1 ;;
+      esac
+    done
     # Installed desktop behind the real login. The builder removes
     # display-manager.service for the live session, so enable a DM here:
     # gdm3 on Ubuntu edition, lightdm on Tiny. No autologin either way.
@@ -319,44 +340,79 @@ FSTAB
           /usr/share/initramfs-tools/hooks/stormraven-live
     DEBIAN_FRONTEND=noninteractive apt-get purge -y casper >/dev/null 2>&1 || echo "NOTE: casper package purge skipped (custom live scripts already removed)."
     update-initramfs -c -k "$SR_KVER"
-    if ! grub-install --target=i386-pc --recheck "$SR_DISK"; then
-      echo "WARNING: BIOS (i386-pc) grub-install failed; UEFI path is still asserted below." >&2
-    fi
-    # VM-proven 2026-12-21: signed/shim GRUB from a plain --removable install
-    # dropped to grub> with prefix=(hd0,gpt2)/boot/grub and never executed the
-    # stub config beside it. Install unsigned GRUB (embedded prefix to the
-    # root /boot/grub) for BOTH the removable fallback path and the internal
-    # bootloader-id path, then write stub configs in every directory a GRUB
-    # core might look in, each searching the root filesystem by UUID.
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --removable --no-uefi-secure-boot --recheck
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=StormRavenOS --no-nvram --no-uefi-secure-boot --recheck
-    for stubdir in /boot/efi/EFI/BOOT /boot/efi/EFI/StormRavenOS /boot/efi/EFI/ubuntu; do
-      mkdir -p "$stubdir"
-      cat > "$stubdir/grub.cfg" <<STUB
-search --no-floppy --fs-uuid --set=root $SR_ROOT_UUID
-set prefix=(\$root)/boot/grub
-configfile \$prefix/grub.cfg
-STUB
-    done
-    update-grub
+    # Faith kernel-update hook: kernel upgrades refresh the ESP copies and
+    # re-pin hashes in faith.conf, or the ESP kernel silently goes stale.
+    mkdir -p /etc/kernel/postinst.d
+    cat > /etc/kernel/postinst.d/faith <<'FAITHHOOK'
+#!/bin/sh
+# Faith: copy new kernel+initrd to ESP, re-pin SHA-256 in faith.conf.
+set -e
+KVER="$1"
+ESP=/boot/efi/EFI/StormRaven
+[ -d "$ESP" ] || exit 0
+mountpoint -q /boot/efi || mount /boot/efi
+cp -f "/boot/vmlinuz-${KVER}" "${ESP}/vmlinuz"
+cp -f "/boot/initrd.img-${KVER}" "${ESP}/initrd.img"
+KH="$(sha256sum "${ESP}/vmlinuz" | cut -d' ' -f1)"
+IH="$(sha256sum "${ESP}/initrd.img" | cut -d' ' -f1)"
+sed -i "s/^kernel_sha256=.*/kernel_sha256=${KH}/; s/^initrd_sha256=.*/initrd_sha256=${IH}/" "${ESP}/faith.conf"
+FAITHHOOK
+    chmod +x /etc/kernel/postinst.d/faith
 SRCHROOT
+
+  # ---- Faith on the ESP: bootloader + kernel + initrd + config ----------
+  # ESP layout (512 MiB): EFI/StormRaven/{Faith.efi,faith.conf,vmlinuz,
+  # initrd.img} and EFI/BOOT/BOOTX64.EFI (Faith, removable fallback).
+  # Kernel/initrd copies are asserted byte-identical below; faith.conf
+  # pins their SHA-256 so Faith fails closed on corruption/mismatch.
+  local ESP_DIR=/mnt/sr-install/boot/efi
+  mkdir -p "${ESP_DIR}/EFI/StormRaven" "${ESP_DIR}/EFI/BOOT"
+  cp -f /usr/lib/stormraven/Faith.efi "${ESP_DIR}/EFI/StormRaven/Faith.efi"
+  cp -f /usr/lib/stormraven/Faith.efi "${ESP_DIR}/EFI/BOOT/BOOTX64.EFI"
+  cp -f "/mnt/sr-install/boot/vmlinuz-${KVER}" "${ESP_DIR}/EFI/StormRaven/vmlinuz"
+  cp -f "/mnt/sr-install/boot/initrd.img-${KVER}" "${ESP_DIR}/EFI/StormRaven/initrd.img"
+  local KERNEL_SHA INITRD_SHA
+  KERNEL_SHA="$(sha256sum "${ESP_DIR}/EFI/StormRaven/vmlinuz" | cut -d' ' -f1)"
+  INITRD_SHA="$(sha256sum "${ESP_DIR}/EFI/StormRaven/initrd.img" | cut -d' ' -f1)"
+  cat > "${ESP_DIR}/EFI/StormRaven/faith.conf" <<FAITHCONF
+title=StormRaven OS v${VERSION}
+timeout=5
+kernel=\\EFI\\StormRaven\\vmlinuz
+initrd=\\EFI\\StormRaven\\initrd.img
+cmdline=root=UUID=${ROOT_UUID} ro quiet splash console=tty0
+kernel_sha256=${KERNEL_SHA}
+initrd_sha256=${INITRD_SHA}
+FAITHCONF
+  # NVRAM entry is best-effort (some firmware/VMs refuse); the asserted
+  # path is EFI/BOOT/BOOTX64.EFI. Faith is unsigned: Secure Boot must be
+  # off or Faith MOK-enrolled by the owner (see faith-bootloader README).
+  if command -v efibootmgr >/dev/null 2>&1; then
+    efibootmgr --create --disk "${TARGET_DISK}" --part 1 \
+      --loader '\EFI\StormRaven\Faith.efi' \
+      --label 'StormRaven OS (Faith)' >/dev/null 2>&1 \
+      || echo "NOTE: efibootmgr NVRAM entry not created; EFI/BOOT fallback is in place."
+  fi
 
   # ---- Assert a bootable disk before claiming anything --------------------
   echo " [6/6] Verifying ESP, bootloader, kernel and initrd..."
   [ "$(blkid -s TYPE -o value "${EFI_PART}")" = "vfat" ]
   mountpoint -q /mnt/sr-install/boot/efi
   test -f /mnt/sr-install/boot/efi/EFI/BOOT/BOOTX64.EFI
-  test -f /mnt/sr-install/boot/grub/grub.cfg
-  grep -q "vmlinuz-${KVER}" /mnt/sr-install/boot/grub/grub.cfg
+  test -f /mnt/sr-install/boot/efi/EFI/StormRaven/Faith.efi
+  cmp -s /usr/lib/stormraven/Faith.efi /mnt/sr-install/boot/efi/EFI/StormRaven/Faith.efi
+  cmp -s /mnt/sr-install/boot/efi/EFI/StormRaven/Faith.efi /mnt/sr-install/boot/efi/EFI/BOOT/BOOTX64.EFI
   test -f "/mnt/sr-install/boot/vmlinuz-${KVER}"
   test -f "/mnt/sr-install/boot/initrd.img-${KVER}"
-  # Bootloader config chain, not just file existence (2026-12-21 grub> fail):
-  # every stub must search the actual root UUID and chain to /boot/grub.
-  for stub in EFI/BOOT/grub.cfg EFI/StormRavenOS/grub.cfg EFI/ubuntu/grub.cfg; do
-    grep -q "search --no-floppy --fs-uuid --set=root ${ROOT_UUID}" "/mnt/sr-install/boot/efi/${stub}"
-    grep -q 'configfile' "/mnt/sr-install/boot/efi/${stub}"
-  done
-  test -f /mnt/sr-install/boot/efi/EFI/StormRavenOS/grubx64.efi
+  cmp -s "/mnt/sr-install/boot/vmlinuz-${KVER}" /mnt/sr-install/boot/efi/EFI/StormRaven/vmlinuz
+  cmp -s "/mnt/sr-install/boot/initrd.img-${KVER}" /mnt/sr-install/boot/efi/EFI/StormRaven/initrd.img
+  # Faith config must name the actual root UUID and pin the actual hashes
+  # of the ESP copies Faith will verify at boot. No grub.cfg dependence.
+  grep -q "root=UUID=${ROOT_UUID}" /mnt/sr-install/boot/efi/EFI/StormRaven/faith.conf
+  grep -q "kernel_sha256=${KERNEL_SHA}" /mnt/sr-install/boot/efi/EFI/StormRaven/faith.conf
+  grep -q "initrd_sha256=${INITRD_SHA}" /mnt/sr-install/boot/efi/EFI/StormRaven/faith.conf
+  test ! -e /mnt/sr-install/boot/grub/grub.cfg
+  test ! -e /mnt/sr-install/boot/efi/EFI/BOOT/grub.cfg
+  test -x /mnt/sr-install/etc/kernel/postinst.d/faith
   # Real login + PAM gate on the installed system.
   ! grep -q 'PAM-Free' /mnt/sr-install/usr/bin/login
   ! grep -Eq '^[[:space:]]*(auth|account)[[:space:]]+sufficient[[:space:]]+pam_permit' /mnt/sr-install/etc/pam.d/login
@@ -385,8 +441,8 @@ boot_repair() {
   echo "======================================================================="
   lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT
   echo ""
-  echo " Scanning for installed Linux/Windows partitions via os-prober..."
-  os-prober 2>/dev/null || true
+  echo " Scanning for installed Linux/Windows partitions..."
+  lsblk -f 2>/dev/null || true
   echo ""
   echo " EFI Boot Manager entries:"
   efibootmgr -v 2>/dev/null || echo " (Booted in Legacy BIOS mode or efivarfs not mounted)"
@@ -401,7 +457,7 @@ show_tui() {
       "1" "Try StormRaven OS (Continue to Live Ethereal Void Desktop)" \
       "2" "Install StormRaven OS v${VERSION} to Disk (Full Bare-Metal Install)" \
       "3" "GParted / Partition Manager (Create, Resize & Format Drives)" \
-      "4" "Boot Repair & GRUB/EFI Recovery (os-prober / efibootmgr)" \
+      "4" "Boot Repair & Faith/EFI Recovery (efibootmgr)" \
       "5" "Disk Rescue & Data Recovery (TestDisk / PhotoRec / ddrescue)" \
       "6" "Drive Health & NVMe/SMART Diagnostics (smartctl / nvme-cli)" \
       "7" "System & Hardware Inspector (inxi / lshw / lspci / lsusb)" \
@@ -430,7 +486,7 @@ show_tui() {
         fi
         TARGET=$(whiptail --title 'Select Target Drive' --menu "Choose disk to install StormRaven OS v${VERSION} onto (ALL DATA ON SELECTED DISK WILL BE ERASED):" 16 70 6 "${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3) || { unset MENU_ITEMS; continue; }
         unset MENU_ITEMS
-        if whiptail --yesno "WARNING: This will format ${TARGET} and install StormRaven OS v${VERSION} (UEFI + BIOS bootable).\n\nProceed with installation on ${TARGET}?" 12 65; then
+        if whiptail --yesno "WARNING: This will format ${TARGET} and install StormRaven OS v${VERSION} (UEFI, Faith bootloader).\n\nProceed with installation on ${TARGET}?" 12 65; then
           sudo bash "$0" --install-disk "${TARGET}"
           read -r -p "Press Enter to continue..." _
         fi
