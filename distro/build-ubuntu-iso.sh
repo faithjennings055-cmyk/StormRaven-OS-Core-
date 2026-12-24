@@ -127,6 +127,8 @@ stormraven_preflight
 if ! command -v debootstrap >/dev/null 2>&1 || \
    ! command -v mksquashfs >/dev/null 2>&1 || \
    ! command -v xorriso >/dev/null 2>&1 || \
+   ! command -v clang >/dev/null 2>&1 || \
+   ! command -v ld.lld >/dev/null 2>&1 || \
    ! command -v grub-mkrescue >/dev/null 2>&1 || \
    ! command -v mformat >/dev/null 2>&1 || \
    [ ! -d /usr/lib/grub/x86_64-efi ] || \
@@ -134,10 +136,13 @@ if ! command -v debootstrap >/dev/null 2>&1 || \
   $SUDO apt-get update -qq
   $SUDO apt-get install -y -qq \
     debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin \
-    grub-efi-amd64-signed shim-signed mtools dosfstools ca-certificates curl || \
+    clang lld mtools dosfstools ca-certificates curl || \
   $SUDO apt-get install -y -qq \
     debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin \
-    mtools dosfstools ca-certificates curl
+    clang lld mtools dosfstools ca-certificates curl
+# NOTE: grub-* above is build-host-only, for grub-mkrescue hybrid live-ISO
+# boot. Installed disks boot Faith (distro/faith-bootloader), StormRaven's
+# own UEFI bootloader; no GRUB packages ship in the rootfs (Luci 2026-12-23).
 fi
 
 # Ensure debootstrap knows about Ubuntu resolute
@@ -246,24 +251,17 @@ apt-get install -y --no-install-recommends \
   less \
   nano
 # Disk-installer tools, in the CHROOT (both editions). Root cause of the
-# 2026-12-20 VM-proven broken installer: grub-*/dosfstools were installed on
-# the build host only (for grub-mkrescue), so the live ISO had no whiptail,
-# no mkfs.vfat and no grub-install/update-grub/efibootmgr at all.
+# 2026-12-20 VM-proven broken installer: installer tools were installed on
+# the build host only, so the live ISO had no whiptail and no mkfs.vfat.
+# Bootloader is Faith (own UEFI app, staged below): no GRUB/shim packages
+# in the rootfs, so none land on the installed disk either.
 apt-get install -y --no-install-recommends \
   whiptail \
   dosfstools \
   parted \
   rsync \
   e2fsprogs \
-  grub-common \
-  grub2-common \
-  grub-pc-bin \
-  grub-efi-amd64 \
-  grub-efi-amd64-bin \
-  grub-efi-amd64-signed \
-  shim-signed \
-  efibootmgr \
-  os-prober
+  efibootmgr
 locale-gen en_US.UTF-8 || true
 EOF
 
@@ -373,9 +371,6 @@ apt-get install -y --no-install-recommends \
   dosfstools \
   e2fsprogs \
   efibootmgr \
-  grub-common \
-  grub-pc-bin \
-  grub-efi-amd64-bin \
   whiptail
 else
 # --- Modern desktop baseline & Ethereal Void Graphical Desktop UI (#26, #48) ---
@@ -466,6 +461,15 @@ $SUDO cp -a "${CHROOT_DIR}/usr/bin/login" "${CHROOT_DIR}/usr/lib/stormraven/logi
 
 # Copy includes.chroot tree (/etc, /opt/stormraven, /usr/local/bin/stormraven)
 $SUDO cp -a "${SCRIPT_DIR}/live-build/config/includes.chroot/." "${CHROOT_DIR}/"
+# Faith bootloader: compile from source on the build host (freestanding C,
+# clang+lld, no GRUB/systemd-boot/gnu-efi) and stage into the rootfs.
+# stormraven-installer copies it to the ESP; build failure = ISO failure.
+echo "==> Compiling Faith bootloader (distro/faith-bootloader)..."
+make -C "${SCRIPT_DIR}/faith-bootloader" clean all
+test -f "${SCRIPT_DIR}/faith-bootloader/Faith.efi"
+$SUDO mkdir -p "${CHROOT_DIR}/usr/lib/stormraven"
+$SUDO cp -f "${SCRIPT_DIR}/faith-bootloader/Faith.efi" "${CHROOT_DIR}/usr/lib/stormraven/Faith.efi"
+$SUDO chmod 644 "${CHROOT_DIR}/usr/lib/stormraven/Faith.efi"
 # Stamp the centralized version AFTER the static tree copy so nothing stale wins.
 echo "${STORMRAVEN_VERSION}" | $SUDO tee "${CHROOT_DIR}/etc/stormraven-version" >/dev/null
 # Stamp the shipped local gateway's telemetry version from the same source

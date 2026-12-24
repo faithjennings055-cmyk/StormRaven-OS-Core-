@@ -1,0 +1,12 @@
+# Faith bootloader configuration — installed to \EFI\StormRaven\faith.conf
+# on the ESP by stormraven-installer. Paths are ESP-relative, backslash form.
+title=StormRaven OS
+timeout=5
+kernel=\EFI\StormRaven\vmlinuz
+initrd=\EFI\StormRaven\initrd.img
+# cmdline is appended after initrd=... ; root UUID is filled in at install.
+cmdline=root=UUID=REPLACE-WITH-ROOT-UUID ro quiet splash console=tty0
+# Optional integrity pins. If set, Faith verifies SHA-256 and refuses to
+# boot on mismatch (fail closed). The installer fills these in.
+kernel_sha256=
+initrd_sha256=
