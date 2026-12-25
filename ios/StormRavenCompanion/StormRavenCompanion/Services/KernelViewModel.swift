@@ -43,9 +43,15 @@ final class KernelViewModel: ObservableObject {
     // MARK: - REST
 
     private func fetch<T: Decodable>(_ path: String, as type: T.Type, method: String = "GET", body: Data? = nil) async throws -> T {
+        // Fail closed: the Bifrost gateway requires the per-machine token on
+        // every route (401 otherwise). No token = no request.
+        guard !settings.token.isEmpty else {
+            throw KernelError.gateway("gateway token not set — enter it in Link (STORMRAVEN_GATEWAY_TOKEN on the kernel machine)")
+        }
         var req = URLRequest(url: settings.baseURL.appendingPathComponent(path))
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(settings.token, forHTTPHeaderField: "X-StormRaven-Token")
         req.httpBody = body
         let (data, resp) = try await session.data(for: req)
         let statusCode = (resp as? HTTPURLResponse)?.statusCode ?? 200
@@ -85,11 +91,8 @@ final class KernelViewModel: ObservableObject {
         do {
             let result = try await fetch("commands", as: CommandResult.self, method: "POST", body: body)
             appendLog("⌘ \(intent) → \(result.status)")
-            _ = try await fetch("decisions", as: DecisionsEnvelope.self)  // refresh if the command ran the engine
-            if let env = try? await session.data(for: URLRequest(url: settings.baseURL.appendingPathComponent("decisions"))) {
-                if let e = try? decoder.decode(GatewayEnvelope<DecisionsEnvelope>.self, from: env.0), let data = e.data {
-                    decisions = data.decisions
-                }
+            if let env = try? await fetch("decisions", as: DecisionsEnvelope.self) {
+                decisions = env.decisions
             }
             return result
         } catch {
@@ -102,7 +105,13 @@ final class KernelViewModel: ObservableObject {
 
     func connectLive() {
         disconnectLive()
-        let task = session.webSocketTask(with: settings.webSocketURL)
+        guard !settings.token.isEmpty else {
+            connection = .offline("gateway token not set — enter it in Link")
+            return
+        }
+        var req = URLRequest(url: settings.webSocketURL)
+        req.setValue(settings.token, forHTTPHeaderField: "X-StormRaven-Token")
+        let task = session.webSocketTask(with: req)
         socketTask = task
         task.resume()
         receiveLoop(task)
